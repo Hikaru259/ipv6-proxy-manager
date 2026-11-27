@@ -1,0 +1,29 @@
+# Example Caddy v2 auto-HTTPS static-hosting configuration for ipv6proxy artifacts.
+# Replace scripts.example.com and optional Bearer token before deploying.
+# Never commit real tokens or server IPs.
+
+scripts.example.com {
+	root * /srv/ipv6proxy/dist
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+	}
+
+	# Optional Bearer token guard (uncomment to require --token / SCRIPT_AUTH_TOKEN):
+	# @unauthorized {
+	# 	not header Authorization "Bearer CHANGE_ME_BEARER_TOKEN"
+	# }
+	# respond @unauthorized 401
+
+	@release_files path /install.sh /manifest.sha256 /ipv6proxy-bundle.tar.gz
+	handle @release_files {
+		file_server
+	}
+
+	handle {
+		respond 404
+	}
+}

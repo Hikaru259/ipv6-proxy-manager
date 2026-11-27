@@ -1,0 +1,63 @@
+# Example Nginx HTTPS static-hosting configuration for ipv6proxy release artifacts.
+# Replace scripts.example.com, TLS certificate paths, and optional Bearer token
+# before deploying. Never commit real certificates, tokens, or server IPs.
+
+# Optional Bearer token check (uncomment and match in location / below to require auth):
+# map $http_authorization $ipv6proxy_auth_ok {
+#     default 0;
+#     "Bearer CHANGE_ME_BEARER_TOKEN" 1;
+# }
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name scripts.example.com;
+
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name scripts.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/scripts.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/scripts.example.com/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+
+    root /srv/ipv6proxy/dist;
+    autoindex off;
+
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "no-referrer" always;
+
+    # Optional Bearer token guard (uncomment together with map block above):
+    # if ($ipv6proxy_auth_ok = 0) {
+    #     return 401;
+    # }
+
+    location = /install.sh {
+        default_type text/x-shellscript;
+        add_header Cache-Control "no-cache" always;
+        try_files $uri =404;
+    }
+
+    location = /manifest.sha256 {
+        default_type text/plain;
+        add_header Cache-Control "no-cache" always;
+        try_files $uri =404;
+    }
+
+    location = /ipv6proxy-bundle.tar.gz {
+        default_type application/gzip;
+        add_header Cache-Control "public, max-age=300" always;
+        try_files $uri =404;
+    }
+
+    location / {
+        return 404;
+    }
+}
