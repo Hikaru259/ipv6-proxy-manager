@@ -1,0 +1,14 @@
+[Unit]
+Description=IPv6 Proxy Manager Network Routing
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/ipv6proxy/config.json
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/ipv6proxy net-apply
+ExecStop=/usr/local/bin/ipv6proxy net-clear
+
+[Install]
+WantedBy=multi-user.target
