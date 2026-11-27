@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_PATH="$(readlink -f "$0")"
+SCRIPT_DIR="$(cd "$(dirname "$SCRIPT_PATH")" && pwd)"
+LOCAL_SRC="$(cd "${SCRIPT_DIR}/.." && pwd)/src"
+
+if [[ -d "${LOCAL_SRC}/ipv6proxy" ]]; then
+  SRC_DIR="${LOCAL_SRC}"
+elif [[ -d "/opt/ipv6proxy/src" ]]; then
+  SRC_DIR="/opt/ipv6proxy/src"
+else
+  SRC_DIR="${LOCAL_SRC}"
+fi
+
+if [[ -n "${PYTHONPATH:-}" ]]; then
+  export PYTHONPATH="${SRC_DIR}:${PYTHONPATH}"
+else
+  export PYTHONPATH="${SRC_DIR}"
+fi
+
+exec python3 -m ipv6proxy.cli "$@"
