@@ -167,6 +167,7 @@ class TestModels(unittest.TestCase):
             password="proxy_pass_1",
         )
         self.assertEqual(entry.ipv6, "2001:db8::1")
+        self.assertTrue(entry.has_auth)
         self.assertTrue(entry.created_at.endswith("+00:00"))
         self.assertIsNone(entry.rotated_at)
 
@@ -191,6 +192,44 @@ class TestModels(unittest.TestCase):
             )
         with self.assertRaises(ValueError):
             ProxyEntry.from_dict({"port": 10001})
+
+    def test_proxy_entry_no_auth_and_half_empty_validation(self) -> None:
+        no_auth = ProxyEntry(
+            port=10003,
+            protocol="http",
+            ipv6="2001:0db8::0003",
+            username="",
+            password="",
+        )
+        self.assertFalse(no_auth.has_auth)
+        self.assertEqual(no_auth.username, "")
+        self.assertEqual(no_auth.password, "")
+        restored = ProxyEntry.from_dict(no_auth.to_dict())
+        self.assertEqual(restored, no_auth)
+        self.assertFalse(restored.has_auth)
+
+        state = ProxyState(proxies=[no_auth])
+        self.assertEqual(ProxyState.from_dict(state.to_dict()), state)
+
+        for bad_user, bad_pass in (
+            ("only_user", ""),
+            ("", "only_pass"),
+            ("   ", ""),
+            ("", "   "),
+            ("ab", "valid_pass"),
+            ("valid_user", "bad:pass"),
+            (None, ""),
+            ("", 123),
+        ):
+            with self.subTest(username=bad_user, password=bad_pass):
+                with self.assertRaises(ValueError):
+                    ProxyEntry(
+                        port=10004,
+                        protocol="http",
+                        ipv6="2001:db8::4",
+                        username=bad_user,  # type: ignore[arg-type]
+                        password=bad_pass,  # type: ignore[arg-type]
+                    )
 
     def test_proxy_state_roundtrip_and_duplicate_ports(self) -> None:
         p1 = ProxyEntry(

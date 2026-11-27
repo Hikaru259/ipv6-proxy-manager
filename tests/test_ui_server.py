@@ -783,6 +783,163 @@ class TestProxyUiServerIntegration(unittest.TestCase):
         self.assertEqual(st, 200)
         self.assertIn(b"IPv6 Proxy Manager", body)
 
+    def test_no_auth_lifecycle_masking_passwd_and_ipv6_exports(self) -> None:
+        self._configure_auth_and_network()
+        server = create_ui_server(self.manager, host="127.0.0.1", port=0, tls=False)
+        self._start_bg(server)
+        base = f"http://127.0.0.1:{server.server_address[1]}"
+
+        jar = CookieJar()
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+
+        st, _, login_raw = self._request(
+            opener,
+            f"{base}/api/login",
+            method="POST",
+            json_body={"username": "admin", "password": "AdminSecret123"},
+        )
+        self.assertEqual(st, 200)
+        csrf_token = json.loads(login_raw.decode("utf-8"))["csrf_token"]
+
+        # Create 2 no-auth proxies (1 http, 1 socks5) even if UI passes empty or stale shared_user/pass.
+        st, _, create_raw = self._request(
+            opener,
+            f"{base}/api/proxies/create",
+            method="POST",
+            json_body={
+                "count": 2,
+                "start_port": 12000,
+                "protocol": "both",
+                "auth_mode": "none",
+                "shared_user": "ignored_user",
+                "shared_pass": "",
+            },
+            headers={"X-CSRF-Token": csrf_token},
+        )
+        self.assertEqual(st, 200)
+        created = json.loads(create_raw.decode("utf-8"))["created"]
+        self.assertEqual(len(created), 2)
+        for item in created:
+            self.assertEqual(item["username"], "")
+            self.assertEqual(item["password"], "")
+
+        # GET /api/proxies must include has_auth=False and keep empty password unmasked.
+        for path in ("/api/proxies", "/api/proxies?reveal=1"):
+            st, _, list_raw = self._request(opener, f"{base}{path}")
+            self.assertEqual(st, 200)
+            rows = json.loads(list_raw.decode("utf-8"))["proxies"]
+            self.assertEqual(len(rows), 2)
+            for row in rows:
+                self.assertFalse(row["has_auth"])
+                self.assertEqual(row["username"], "")
+                self.assertEqual(row["password"], "")
+
+        # Export formats for no-auth proxies.
+        ipv6_0, ipv6_1 = created[0]["ipv6"], created[1]["ipv6"]
+        st, _, exp_ipv6 = self._request(opener, f"{base}/api/proxies/export?fmt=ipv6")
+        self.assertEqual(st, 200)
+        self.assertEqual(exp_ipv6.decode("utf-8").splitlines(), [ipv6_0, ipv6_1])
+
+        st, _, exp_v6_full = self._request(
+            opener, f"{base}/api/proxies/export?fmt=ipv6:port:user:pass"
+        )
+        self.assertEqual(st, 200)
+        self.assertEqual(
+            exp_v6_full.decode("utf-8").splitlines(),
+            [f"[{ipv6_0}]:12000", f"[{ipv6_1}]:12001"],
+        )
+
+        st, _, exp_v4 = self._request(
+            opener, f"{base}/api/proxies/export?fmt=ip:port:user:pass"
+        )
+        self.assertEqual(st, 200)
+        self.assertEqual(
+            exp_v4.decode("utf-8").splitlines(),
+            ["198.51.100.77:12000", "198.51.100.77:12001"],
+        )
+
+        st, _, exp_url = self._request(opener, f"{base}/api/proxies/export?fmt=url")
+        self.assertEqual(st, 200)
+        self.assertEqual(
+            exp_url.decode("utf-8").splitlines(),
+            ["http://198.51.100.77:12000", "socks5://198.51.100.77:12001"],
+        )
+
+        # Switch to shared auth via POST /api/proxies/passwd.
+        st, _, pwd_shared_raw = self._request(
+            opener,
+            f"{base}/api/proxies/passwd",
+            method="POST",
+            json_body={
+                "auth_mode": "shared",
+                "username": "shared_u1",
+                "password": "SharedPass99",
+            },
+            headers={"X-CSRF-Token": csrf_token},
+        )
+        self.assertEqual(st, 200)
+        self.assertEqual(len(json.loads(pwd_shared_raw.decode("utf-8"))["updated"]), 2)
+
+        st, _, masked_raw = self._request(opener, f"{base}/api/proxies")
+        self.assertEqual(st, 200)
+        for row in json.loads(masked_raw.decode("utf-8"))["proxies"]:
+            self.assertTrue(row["has_auth"])
+            self.assertEqual(row["username"], "shared_u1")
+            self.assertEqual(row["password"], "********")
+
+        st, _, revealed_raw = self._request(opener, f"{base}/api/proxies?reveal=1")
+        self.assertEqual(st, 200)
+        for row in json.loads(revealed_raw.decode("utf-8"))["proxies"]:
+            self.assertTrue(row["has_auth"])
+            self.assertEqual(row["password"], "SharedPass99")
+
+        st, _, exp_v6_auth = self._request(
+            opener, f"{base}/api/proxies/export?fmt=ipv6:port:user:pass"
+        )
+        self.assertEqual(st, 200)
+        self.assertEqual(
+            exp_v6_auth.decode("utf-8").splitlines(),
+            [
+                f"[{ipv6_0}]:12000:shared_u1:SharedPass99",
+                f"[{ipv6_1}]:12001:shared_u1:SharedPass99",
+            ],
+        )
+
+        # Switch to random auth via POST /api/proxies/passwd.
+        st, _, pwd_rand_raw = self._request(
+            opener,
+            f"{base}/api/proxies/passwd",
+            method="POST",
+            json_body={"auth_mode": "random"},
+            headers={"X-CSRF-Token": csrf_token},
+        )
+        self.assertEqual(st, 200)
+        rand_updated = json.loads(pwd_rand_raw.decode("utf-8"))["updated"]
+        self.assertNotEqual(rand_updated[0]["username"], rand_updated[1]["username"])
+
+        # Switch back to no-auth via POST /api/proxies/passwd.
+        st, _, pwd_none_raw = self._request(
+            opener,
+            f"{base}/api/proxies/passwd",
+            method="POST",
+            json_body={"auth_mode": "none"},
+            headers={"X-CSRF-Token": csrf_token},
+        )
+        self.assertEqual(st, 200)
+        for item in json.loads(pwd_none_raw.decode("utf-8"))["updated"]:
+            self.assertEqual(item["username"], "")
+            self.assertEqual(item["password"], "")
+
+        # Invalid auth_mode rejected with 400.
+        st_bad, _, _ = self._request(
+            opener,
+            f"{base}/api/proxies/passwd",
+            method="POST",
+            json_body={"auth_mode": "invalid_mode"},
+            headers={"X-CSRF-Token": csrf_token},
+        )
+        self.assertEqual(st_bad, 400)
+
 
 if __name__ == "__main__":
     unittest.main()

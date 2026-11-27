@@ -213,7 +213,7 @@ class AppConfig:
 
 @dataclass
 class ProxyEntry:
-    """Single authenticated IPv6 proxy instance managed by 3proxy."""
+    """Single IPv6 proxy instance managed by 3proxy (authenticated or no-auth)."""
 
     port: int
     protocol: str
@@ -231,8 +231,17 @@ class ProxyEntry:
                 f"Invalid proxy protocol {self.protocol!r}; expected one of {sorted(VALID_PROXY_PROTOCOLS)}"
             )
         self.ipv6 = canonicalize_ipv6(self.ipv6)
-        self.username = validate_credential(self.username, "username")
-        self.password = validate_credential(self.password, "password")
+        self.username = _require_str(self.username, "username")
+        self.password = _require_str(self.password, "password")
+        if self.username == "" and self.password == "":
+            pass
+        elif self.username == "" or self.password == "":
+            raise ValueError(
+                "Both username and password must be empty for no-auth, or both must be valid credentials"
+            )
+        else:
+            self.username = validate_credential(self.username, "username")
+            self.password = validate_credential(self.password, "password")
         self.created_at = _require_str(self.created_at, "created_at")
         if not self.created_at.strip():
             raise ValueError("Field 'created_at' must not be empty")
@@ -240,6 +249,11 @@ class ProxyEntry:
             self.rotated_at = _require_str(self.rotated_at, "rotated_at")
             if not self.rotated_at.strip():
                 raise ValueError("Field 'rotated_at' must not be empty when set")
+
+    @property
+    def has_auth(self) -> bool:
+        """Return True if this proxy uses username/password authentication."""
+        return bool(self.username and self.password)
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize proxy entry to a JSON-compatible dictionary."""

@@ -1,41 +1,52 @@
 # IPv6 Proxy Manager (`ipv6proxy`)
 
-Công cụ quản lý **IPv6 HTTP / SOCKS5 Proxy** hiệu năng cao cho Ubuntu VPS, sử dụng **3proxy** ở tầng data-plane và **Bash + Python 3 stdlib** ở tầng control-plane (không cài Docker, Node.js, database hay `pip` lên VPS).
-
-- **Menu tương tác tiếng Việt (`ipv6proxy`)** + **CLI tự động hóa đầy đủ (`--json`, exit code chuẩn)**.
-- **Web UI tùy chọn** (mặc định **TẮT = 0 MB RAM**), bảo vệ bằng PBKDF2-HMAC-SHA256, session cookie `HttpOnly; SameSite=Strict`, CSRF token, login rate limit và HTTPS TLS >= 1.2.
-- **Kiểm tra sống/chết & Exit IPv6 thực tế (`ipv6proxy check`)** qua HTTP CONNECT và SOCKS5 (RFC 1928/1929), đối chiếu đúng địa chỉ IPv6 egress đã gán.
-- **Fail-closed IPv6 egress**: chặn IPv4 fallback mặc định để không rò rỉ IPv4 chính của VPS.
-- **Cài đặt 1 dòng có kiểm tra SHA-256**: hỗ trợ cả GitHub Repo lẫn self-hosted server (`SCRIPT_BASE_URL`).
+[Tiếng Việt](#tieng-viet) | [English](#english)
 
 ---
 
-## 1. Yêu cầu hệ thống
+<a id="tieng-viet"></a>
+## Tiếng Việt
+
+Công cụ quản lý **IPv6 HTTP / SOCKS5 Proxy** hiệu năng cao cho Ubuntu VPS, sử dụng **3proxy** ở tầng data-plane và **Bash + Python 3 stdlib** ở tầng control-plane (không cài Docker, Node.js, database hay `pip` lên VPS).
+
+- **Song ngữ Tiếng Việt (mặc định) / English**: Hỗ trợ chuyển đổi ngôn ngữ tức thì trong menu tương tác (`ipv6proxy`), cờ `--lang {vi,en}`, biến môi trường `IPV6PROXY_LANG`, `install.sh` và Web UI.
+- **3 chế độ xác thực proxy**: `shared` (dùng chung 1 tài khoản), `random` (ngẫu nhiên từng proxy) và `none` (không xác thực — mở theo IP:Port).
+- **Đa dạng định dạng xuất**: `ip:port:user:pass`, `ipv6` (chỉ danh sách IPv6), `ipv6:port:user:pass`, `url`, `json`.
+- **Web UI tùy chọn** (mặc định **TẮT = 0 MB RAM**): Nút chuyển ngôn ngữ **VI / EN**, **Copy All IPv6**, **Create IPv6** (chọn cổng bắt đầu & 3 chế độ xác thực), **Quick Delete by Port**, bảo vệ bằng PBKDF2-HMAC-SHA256, session cookie `HttpOnly; SameSite=Strict`, CSRF token, rate limit và HTTPS TLS >= 1.2.
+- **Kiểm tra sống/chết & Exit IPv6 thực tế (`ipv6proxy check`)** qua HTTP CONNECT và SOCKS5 (RFC 1928/1929), đối chiếu đúng địa chỉ IPv6 egress đã gán.
+- **Fail-closed IPv6 egress**: Chặn IPv4 fallback mặc định để không rò rỉ IPv4 chính của VPS.
+- **Cài đặt 1 dòng có kiểm tra SHA-256**: Hỗ trợ cả GitHub Repo lẫn self-hosted server (`SCRIPT_BASE_URL`).
+
+### 1. Yêu cầu hệ thống
 
 | Thành phần | Yêu cầu |
 | :--- | :--- |
 | **Hệ điều hành** | **Ubuntu 22.04 LTS** (Python 3.10+) hoặc **Ubuntu 24.04 LTS** (Python 3.12+). `install.sh` từ chối CentOS/RHEL và các distro khác. |
 | **Cấu hình tối thiểu** | **1 vCPU / 2 GB RAM / 40 GB Disk** (`install.sh` cảnh báo nếu RAM < `1800 MB` hoặc disk trống < `5120 MB`). |
-| **Ảo hóa & Mạng** | **KVM VPS** (hoặc bare-metal) được cấp IPv6 subnet dạng **routed** hoặc **on-link** (`/48`, `/56`, `/64`, `/80`, `/112`, hỗ trợ tới `/126`; từ chối `/127` và `/128`). OpenVZ/LXC bị hạn chế `sysctl` (`ip_nonlocal_bind` / `proxy_ndp`) có thể không dùng được chế độ `local-route-ndppd`. |
+| **Ảo hóa & Mạng** | **KVM VPS** (hoặc bare-metal) được cấp IPv6 subnet dạng **routed** hoặc **on-link** (`/48`, `/56`, `/64`, `/80`, `/112`, hỗ trợ tới `/126`; từ chối `/127` và `/128`). |
 | **Kiến trúc CPU** | `amd64` (`x86_64`) hoặc `arm64` (`aarch64`). |
 | **Quyền thực thi** | `root` (hoặc `sudo`). |
 
 > [!NOTE]
-> Mặc định `3proxy` giới hạn mềm `proxy_soft_limit = 1000` và giới hạn cứng `proxy_hard_limit = 2000` (tối ưu cho VPS 2 GB RAM, 100–500 proxy chạy nhẹ). Trên `arm64`, `stacksize` tối thiểu được tự động nâng lên `131072` bytes.
+> Mặc định `3proxy` giới hạn mềm `proxy_soft_limit = 1000` và giới hạn cứng `proxy_hard_limit = 2000`. Trên `arm64`, `stacksize` tối thiểu được tự động nâng lên `131072` bytes.
 
----
+### 2. Cài đặt nhanh 1 dòng (`install.sh`)
 
-## 2. Cài đặt nhanh 1 dòng
-
-### 2.1. Cài từ GitHub Repo (hoặc URL mặc định trong `install.sh`)
+#### 2.1. Cài từ GitHub Repo (mặc định Tiếng Việt `--lang vi`)
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/<OWNER>/<REPO>/main/dist/install.sh | sudo bash
 ```
 
-### 2.2. Cài từ Self-Hosted Server (`SCRIPT_BASE_URL` / `--base-url`)
+Cài đặt với giao diện tiếng Anh (`--lang en` hoặc `IPV6PROXY_LANG=en`):
 
-Truyền qua cờ `--base-url`:
+```bash
+curl -fsSL https://raw.githubusercontent.com/<OWNER>/<REPO>/main/dist/install.sh | sudo bash -s -- --lang en
+# Hoặc qua biến môi trường:
+curl -fsSL https://raw.githubusercontent.com/<OWNER>/<REPO>/main/dist/install.sh | sudo IPV6PROXY_LANG=en bash
+```
+
+#### 2.2. Cài từ Self-Hosted Server (`SCRIPT_BASE_URL` / `--base-url`)
 
 ```bash
 curl -fsSL https://scripts.example.com/install.sh | sudo bash -s -- --base-url https://scripts.example.com
@@ -47,7 +58,7 @@ Hoặc truyền qua biến môi trường `SCRIPT_BASE_URL`:
 curl -fsSL https://scripts.example.com/install.sh | sudo SCRIPT_BASE_URL="https://scripts.example.com" bash
 ```
 
-### 2.3. Cài kèm Web UI (`--with-ui`) và ghim SHA-256 (`--expected-manifest-sha256`)
+#### 2.3. Cài kèm Web UI (`--with-ui`) và ghim SHA-256 (`--expected-manifest-sha256`)
 
 ```bash
 curl -fsSL https://scripts.example.com/install.sh | sudo bash -s -- \
@@ -56,7 +67,7 @@ curl -fsSL https://scripts.example.com/install.sh | sudo bash -s -- \
   --with-ui
 ```
 
-### 2.4. Cài từ Private Repo / Server có Bearer Token (`--token` / `SCRIPT_AUTH_TOKEN`)
+#### 2.4. Cài từ Private Repo / Server có Bearer Token (`--token` / `SCRIPT_AUTH_TOKEN`)
 
 ```bash
 curl -fsSL -H "Authorization: Bearer <TOKEN>" https://scripts.example.com/install.sh | \
@@ -66,10 +77,10 @@ curl -fsSL -H "Authorization: Bearer <TOKEN>" https://scripts.example.com/instal
 > [!TIP]
 > `install.sh` truyền header `Authorization: Bearer ...` cho `curl` qua stdin (`curl -K -`), nên token không bị lộ trong danh sách tiến trình (`ps`).
 
-### 2.5. Chế độ HTTP tạm thời cho môi trường dev (`--allow-insecure-http`)
+#### 2.5. Chế độ HTTP tạm thời cho môi trường dev (`--allow-insecure-http`)
 
 > [!WARNING]
-> **CẢNH BÁO BẢO MẬT:** `install.sh` và `ipv6proxy update` **từ chối `http://` theo mặc định**. Chỉ dùng `--allow-insecure-http` khi thử nghiệm trên server dev/LAN tạm thời, và luôn kết hợp `--expected-manifest-sha256` để chống giả mạo gói cài đặt trên đường truyền.
+> **CẢNH BÁO BẢO MẬT:** `install.sh` và `ipv6proxy update` **từ chối `http://` theo mặc định**. Chỉ dùng `--allow-insecure-http` khi thử nghiệm trên server dev/LAN tạm thời, và luôn kết hợp `--expected-manifest-sha256`.
 
 ```bash
 curl -fsSL http://scripts.example.com/install.sh | sudo bash -s -- \
@@ -78,56 +89,56 @@ curl -fsSL http://scripts.example.com/install.sh | sudo bash -s -- \
   --expected-manifest-sha256 <64-HEX-SHA256>
 ```
 
-### 2.6. Cập nhật, cài offline và gỡ cài đặt qua `install.sh`
+#### 2.6. Cập nhật, cài offline và gỡ cài đặt
 
-- **Cập nhật (`--update`)** — giữ nguyên `/etc/ipv6proxy/config.json`, `/etc/ipv6proxy/state.json`, `/etc/ipv6proxy/ui_auth.json`:
-
-```bash
-curl -fsSL https://scripts.example.com/install.sh | sudo bash -s -- --base-url https://scripts.example.com --update
-```
-
+- **Cập nhật (`--update`)** — giữ nguyên `/etc/ipv6proxy/{config,state,ui_auth}.json` và tự động restart `ipv6proxy-ui.service` nếu Web UI đang chạy:
+  ```bash
+  curl -fsSL https://scripts.example.com/install.sh | sudo bash -s -- --base-url https://scripts.example.com --update
+  ```
 - **Cài từ thư mục bundle cục bộ (`--local-bundle`)**:
+  ```bash
+  sudo bash install.sh --local-bundle ./dist
+  ```
+- **Gỡ cài đặt (`--uninstall`)**:
+  ```bash
+  sudo bash install.sh --uninstall
+  ```
 
-```bash
-sudo bash install.sh --local-bundle ./dist
-```
-
-- **Gỡ cài đặt (`--uninstall`)** — gọi `/usr/local/bin/ipv6proxy uninstall --yes`:
-
-```bash
-sudo bash install.sh --uninstall
-```
-
-### 2.7. Bảng tham số & biến môi trường của `install.sh`
+#### 2.7. Bảng tham số & biến môi trường của `install.sh`
 
 | Cờ / Biến môi trường | Mô tả |
 | :--- | :--- |
-| `--base-url <url>` / `SCRIPT_BASE_URL` | URL gốc chứa `manifest.sha256` và `ipv6proxy-bundle.tar.gz` (mặc định: `https://raw.githubusercontent.com/<OWNER>/<REPO>/main/dist`). |
+| `--lang <vi\|en>` / `IPV6PROXY_LANG` | Ngôn ngữ installer và CLI (mặc định: `vi`). |
+| `--base-url <url>` / `SCRIPT_BASE_URL` | URL gốc chứa `manifest.sha256` và `ipv6proxy-bundle.tar.gz`. |
 | `SCRIPT_RELEASE_TAG` | Nhãn release dùng để ghi log khi tải (mặc định: `latest`). |
 | `--token <bearer>` / `SCRIPT_AUTH_TOKEN` | Bearer token khi tải artifact từ server hoặc repo riêng tư. |
-| `--expected-manifest-sha256 <hex>` / `EXPECTED_MANIFEST_SHA256` | Chuỗi 64 ký tự hex SHA-256 để ghim toàn vẹn file `manifest.sha256`. |
-| `--allow-insecure-http` | Cho phép tải qua `http://` không mã hóa (chỉ dùng cho dev/test, phát cảnh báo bảo mật). |
+| `--expected-manifest-sha256 <hex>` / `EXPECTED_MANIFEST_SHA256` | Chuỗi 64 ký tự hex SHA-256 để ghim toàn vẹn `manifest.sha256`. |
+| `--allow-insecure-http` | Cho phép tải qua `http://` không mã hóa (chỉ dùng cho dev/test). |
 | `--with-ui` | Kích hoạt Web UI tùy chọn (`ipv6proxy ui enable`) ngay sau khi cài xong. |
-| `--local-bundle <dir>` | Cài trực tiếp từ thư mục cục bộ chứa `manifest.sha256` và `ipv6proxy-bundle.tar.gz`. |
-| `--update` | Cập nhật mã nguồn/systemd/3proxy mà giữ nguyên `/etc/ipv6proxy/{config,state,ui_auth}.json`. |
-| `--uninstall` | Gỡ cài đặt thông qua `/usr/local/bin/ipv6proxy uninstall --yes`. |
-| `--version` | In phiên bản installer và thoát. |
-| `-h`, `--help` | Hiển thị trợ giúp của `install.sh`. |
+| `--local-bundle <dir>` | Cài trực tiếp từ thư mục cục bộ. |
+| `--update` | Cập nhật mã nguồn/systemd/3proxy mà giữ nguyên cấu hình, tự restart UI nếu đang chạy. |
+| `--uninstall` | Gỡ cài đặt qua `/usr/local/bin/ipv6proxy uninstall --yes`. |
+| `--version` / `-h, --help` | In phiên bản hoặc trợ giúp theo ngôn ngữ đã chọn. |
 
----
+### 3. Quy trình sử dụng nhanh sau khi cài
 
-## 3. Quy trình sử dụng nhanh sau khi cài
-
-1. Kiểm tra trạng thái và phát hiện mạng tự động:
+1. Kiểm tra trạng thái và cấu hình mạng tự động:
    ```bash
    sudo ipv6proxy status
    sudo ipv6proxy net-setup --auto
    ```
-2. Tạo hàng loạt proxy (ví dụ 50 HTTP proxy từ cổng `10000`, dùng `--pass-env` để tránh lưu mật khẩu vào shell history):
+2. Tạo hàng loạt proxy (chọn một trong 3 chế độ xác thực `shared`, `random`, hoặc `none`):
    ```bash
+   # Dùng chung tài khoản (khuyên dùng --pass-env để tránh lộ mật khẩu trong shell history):
    export PROXY_PASS="MyStrongProxyPass123"
    sudo -E ipv6proxy create --count 50 --start-port 10000 --protocol http --auth-mode shared --user proxyuser --pass-env PROXY_PASS
    unset PROXY_PASS
+
+   # Tài khoản ngẫu nhiên riêng cho từng proxy:
+   sudo ipv6proxy create --count 20 --start-port 10100 --protocol both --auth-mode random
+
+   # Không xác thực (CHỈ dùng khi firewall / IP nguồn đã được kiểm soát chặt):
+   sudo ipv6proxy create --count 10 --start-port 10200 --protocol http --auth-mode none
    ```
 3. Kiểm tra live IPv6 egress của toàn bộ proxy:
    ```bash
@@ -136,231 +147,251 @@ sudo bash install.sh --uninstall
 4. Xuất danh sách proxy sẵn sàng cho client:
    ```bash
    sudo ipv6proxy export --format ip:port:user:pass --output /root/proxies.txt
+   sudo ipv6proxy export --format ipv6 --output /root/ipv6-only.txt
+   sudo ipv6proxy export --format ipv6:port:user:pass --output /root/ipv6-auth.txt
    ```
 
----
+> [!WARNING]
+> **Lưu ý bảo mật chế độ `--auth-mode none`:** Proxy không xác thực cho phép **bất kỳ ai** kết nối tới `IP:Port` sử dụng băng thông và IPv6 của VPS mà không cần username/password. Chỉ sử dụng trên mạng nội bộ, kết hợp IP allowlist/firewall chặt chẽ, hoặc chuyển lại sang `--auth-mode shared` / `--auth-mode random` khi không còn nhu cầu.
 
-## 4. Tham chiếu Menu tương tác & CLI (`ipv6proxy`)
+### 4. Tham chiếu Menu tương tác & CLI (`ipv6proxy`)
 
-### 4.1. Menu tương tác tiếng Việt
+#### 4.1. Menu tương tác (mặc định Tiếng Việt, hỗ trợ đổi ngôn ngữ trực tiếp)
 
-Chạy `sudo ipv6proxy` không kèm tham số để mở menu:
+Chạy `sudo ipv6proxy` (hoặc `sudo ipv6proxy menu` / `sudo ipv6proxy --lang en`):
 
 ```text
  1. Kiểm tra & Bật IPv6 / Trạng thái hệ thống
  2. Cấu hình IPv6 chính / Subnet / Gateway
  3. Tạo hàng loạt IPv6 Proxy
  4. Xem & Xuất danh sách Proxy
- 5. Đổi Username / Password Proxy
+ 5. Đổi User/Pass hoặc chế độ xác thực Proxy
  6. Xoay (Rotate) IPv6 mới
  7. Kiểm tra sống/chết & Exit IPv6
  8. Xóa Proxy
  9. Quản lý Web UI tùy chọn
 10. Cập nhật công cụ
 11. Gỡ cài đặt hoàn toàn
+12. Chuyển ngôn ngữ -> English (EN)
  0. Thoát
 ```
 
-### 4.2. Cờ chung & Lệnh con (Subcommands)
+#### 4.2. Cờ chung & Lệnh con (Subcommands)
 
-Cờ gốc: `ipv6proxy --version`, `ipv6proxy -h` / `--help`.
+Cờ gốc: `ipv6proxy --version`, `ipv6proxy --lang {vi,en}`, `ipv6proxy -h` / `--help`. Biến môi trường mặc định: `IPV6PROXY_LANG=vi|en` (mặc định `vi`).
 
-#### `ipv6proxy status`
-Hiển thị trạng thái hệ thống, RAM/disk, subnet IPv6, số lượng proxy, Web UI và các service (`3proxy`, `ndppd`, `ipv6proxy-net`, `ipv6proxy-ui`).
-- `--json`: Xuất định dạng JSON.
+- `ipv6proxy menu [--lang {vi,en}]`: Mở menu tương tác.
+- `ipv6proxy status [--json]`: Hiển thị trạng thái hệ thống, RAM/disk, subnet, proxy, Web UI và các service (`3proxy`, `ndppd`, `ipv6proxy-net`, `ipv6proxy-ui`).
+- `ipv6proxy net-setup [--subnet CIDR] [--gateway IP] [--iface IFACE] [--mode {interface-addr,local-route,local-route-ndppd}] [--public-ipv4 IP] [--bind-ipv4 IP] [--primary-ipv6 IP] [--auto] [--json]`: Phát hiện hoặc cấu hình mạng IPv6.
+- `ipv6proxy net-apply` / `ipv6proxy net-clear`: Áp dụng hoặc gỡ sysctl + routing do công cụ quản lý.
+- `ipv6proxy create --count N [--start-port 10000] [--protocol {http,socks5,both}] [--auth-mode {shared,random,none}] [--user U] [--pass P | --pass-env VAR] [--replace] [--force-ssh-port PORT] [--json]`: Tạo hàng loạt proxy.
+- `ipv6proxy list [--protocol {http,socks5}] [--json]`: Liệt kê proxy đang cấu hình.
+- `ipv6proxy export [--output FILE] [--protocol {http,socks5}] [--format {ip:port:user:pass,ipv6,ipv6:port:user:pass,url,json}]`:
+  - `ip:port:user:pass`: `<host>:<port>:<user>:<pass>` (hoặc `<host>:<port>` nếu proxy ở chế độ `none`).
+  - `ipv6`: Mỗi dòng một địa chỉ IPv6 egress đã cấp phát.
+  - `ipv6:port:user:pass`: `[<ipv6>]:<port>:<user>:<pass>` (hoặc `[<ipv6>]:<port>` nếu chế độ `none`).
+  - `url`: `<proto>://<user>:<pass>@<host>:<port>` (hoặc `<proto>://<host>:<port>` nếu chế độ `none`).
+  - `json`: Mảng JSON đầy đủ thông tin (schema `--json` giữ nguyên key tiếng Anh ổn định).
+- `ipv6proxy rotate (--all | --ports P1,P2,...) [--json]`: Xoay IPv6 mới.
+- `ipv6proxy passwd [--auth-mode {shared,random,none}] [--no-auth] [--random] [--user U] [--pass P | --pass-env VAR] [--ports P1,P2,...] [--json]`: Đổi user/pass hoặc chuyển chế độ xác thực (ví dụ `--no-auth` hoặc `--auth-mode none` để tắt xác thực trên các cổng đã chọn).
+- `ipv6proxy check [--ports P1,P2,...] [--workers 25] [--timeout 8.0] [--allow-partial] [--json]`: Kiểm tra sống/chết & exit IPv6 thực tế.
+- `ipv6proxy delete (--all | --ports P1,P2,...) [--force-ssh-port PORT] [--json]`: Xóa proxy, tái tạo `3proxy.cfg` và đồng bộ UFW.
+- `ipv6proxy ui {enable,disable,passwd,status,serve}`: Quản lý Web UI tùy chọn.
+- `ipv6proxy update [--base-url URL] [--token-env VAR] [--allow-insecure-http] [--expected-manifest-sha256 HEX]`: Cập nhật qua SHA-256.
+- `ipv6proxy uninstall [--yes] [--keep-config] [--json]`: Gỡ cài đặt hoàn toàn.
 
-#### `ipv6proxy net-setup`
-Tự phát hiện hoặc cấu hình mạng IPv6, kernel `sysctl` và chế độ routing.
-- `--subnet <CIDR>`: IPv6 subnet CIDR (ví dụ `2001:db8:1::/64`).
-- `--gateway <IP>`: Default IPv6 gateway.
-- `--iface <IFACE>`: Tên card mạng (ví dụ `ens3`, `eth0`).
-- `--mode {interface-addr,local-route,local-route-ndppd}`: Chế độ routing IPv6.
-- `--public-ipv4 <IP>`: Địa chỉ IPv4 public hiển thị trong file export (hữu ích cho VPS NAT/Elastic IP).
-- `--bind-ipv4 <IP>`: Địa chỉ IPv4 nội bộ để `3proxy` lắng nghe (mặc định `0.0.0.0`).
-- `--primary-ipv6 <IP>`: Địa chỉ IPv6 chính của host cần bảo vệ khỏi pool cấp phát.
-- `--auto`: Tự động phát hiện thông số mạng còn thiếu và dò `public_ipv4`.
-- `--json`: Xuất định dạng JSON.
-
-#### `ipv6proxy net-apply` & `ipv6proxy net-clear`
-- `ipv6proxy net-apply`: Áp dụng cấu hình `sysctl` và IPv6 routing từ `/etc/ipv6proxy/config.json` (được `ipv6proxy-net.service` gọi khi boot).
-- `ipv6proxy net-clear`: Gỡ các route IPv6 / `ndppd` / `/128` do `ipv6proxy` quản lý (được `ipv6proxy-net.service` gọi khi stop), không chạm tới IPv6 chính hay default gateway.
-
-#### `ipv6proxy create`
-Tạo hàng loạt proxy IPv6 có xác thực (`[A-Za-z0-9_-]{3,64}`).
-- `--count <N>` *(bắt buộc)*: Số lượng proxy cần tạo.
-- `--start-port <PORT>`: Cổng TCP bắt đầu tìm từ `1024..65535` (mặc định `10000`, tự tránh cổng SSH, cổng Web UI và cổng đã dùng).
-- `--protocol {http,socks5,both}`: Giao thức proxy (mặc định `http`; `both` tạo cặp cổng HTTP/SOCKS5).
-- `--auth-mode {shared,random}`: Dùng chung 1 tài khoản (`shared`, mặc định) hoặc ngẫu nhiên từng proxy (`random`).
-- `--user <USER>`: Username dùng chung (chỉ dùng với `--auth-mode shared`).
-- `--pass <PASS>`: Password dùng chung (chỉ dùng với `--auth-mode shared`).
-- `--pass-env <VAR>`: Tên biến môi trường chứa password dùng chung (khuyên dùng thay cho `--pass`).
-- `--replace`: Thay thế toàn bộ danh sách proxy hiện có thay vì nối thêm.
-- `--force-ssh-port <PORT>`: Cổng SSH dự phòng nếu tự phát hiện SSH thất bại khi đồng bộ UFW.
-- `--json`: Xuất định dạng JSON.
-
-#### `ipv6proxy list`
-Liệt kê danh sách proxy đang cấu hình.
-- `--protocol {http,socks5}`: Lọc theo giao thức.
-- `--json`: Xuất định dạng JSON.
-
-#### `ipv6proxy export`
-Xuất danh sách proxy ra stdout hoặc file.
-- `--output <FILE>`: Ghi kết quả ra đường dẫn file.
-- `--protocol {http,socks5}`: Lọc theo giao thức.
-- `--format {ip:port:user:pass,user:pass@ip:port,url,json,csv}`: Định dạng xuất (mặc định `ip:port:user:pass`).
-
-#### `ipv6proxy rotate`
-Xoay địa chỉ IPv6 egress mới (giữ nguyên cổng và user/pass).
-- `--all` *(hoặc `--ports <P1,P2,...>`, bắt buộc chọn 1)*: Xoay tất cả proxy hoặc chỉ các cổng liệt kê.
-- `--json`: Xuất định dạng JSON.
-
-#### `ipv6proxy passwd`
-Đổi username/password cho toàn bộ hoặc một số cổng proxy.
-- `--random`: Sinh user/pass ngẫu nhiên riêng cho từng proxy (không kết hợp với `--user`/`--pass`/`--pass-env`).
-- `--user <USER>`: Username mới.
-- `--pass <PASS>`: Password mới.
-- `--pass-env <VAR>`: Biến môi trường chứa password mới.
-- `--ports <P1,P2,...>`: Danh sách cổng cần đổi (bỏ qua = tất cả).
-- `--json`: Xuất định dạng JSON.
-
-#### `ipv6proxy check`
-Kiểm tra kết nối thực tế và đối chiếu IPv6 egress của từng proxy qua `3proxy`.
-- `--ports <P1,P2,...>`: Chỉ kiểm tra các cổng chỉ định.
-- `--workers <N>`: Số luồng song song (mặc định `25`).
-- `--timeout <SEC>`: Timeout mỗi proxy tính bằng giây (mặc định `8.0`).
-- `--allow-partial`: Trả về exit code `0` ngay cả khi có proxy lỗi (mặc định trả về `1` nếu có lỗi hoặc tổng bằng `0`).
-- `--json`: Xuất định dạng JSON.
-
-#### `ipv6proxy delete`
-Xóa proxy, tái tạo `3proxy.cfg` và đồng bộ lại rule UFW.
-- `--all` *(hoặc `--ports <P1,P2,...>`, bắt buộc chọn 1)*: Xóa tất cả hoặc các cổng chỉ định.
-- `--force-ssh-port <PORT>`: Cổng SSH dự phòng cho UFW guard.
-- `--json`: Xuất định dạng JSON.
-
-#### `ipv6proxy ui`
-Quản lý Web UI tùy chọn (`ipv6proxy-ui.service`):
-- `ipv6proxy ui enable [--bind 127.0.0.1] [--port 8443] [--user admin] [--pass-env VAR] [--no-tls] [--force-ssh-port PORT] [--json]`
-  - Nếu không truyền `--pass-env`, lệnh sẽ hỏi mật khẩu qua prompt ẩn (`>= 10` ký tự).
-- `ipv6proxy ui disable [--force-ssh-port PORT] [--json]`
-  - Tắt `ipv6proxy-ui.service` và đóng rule UFW của cổng UI (nếu từng mở public).
-- `ipv6proxy ui passwd [--user admin] [--pass-env VAR] [--json]`
-  - Đổi mật khẩu admin Web UI và vô hiệu hóa toàn bộ session cũ.
-- `ipv6proxy ui status [--json]`
-  - Xem trạng thái cấu hình và service `ipv6proxy-ui`.
-- `ipv6proxy ui serve [--host HOST] [--port PORT] [--no-tls]`
-  - Chạy trực tiếp tiến trình Web UI server (được `ipv6proxy-ui.service` gọi).
-
-#### `ipv6proxy update`
-Tải, kiểm tra SHA-256 (`manifest.sha256` & `install.sh`) và cập nhật gói cài đặt mà giữ nguyên cấu hình/proxy.
-- `--base-url <URL>`: Ghi đè `script_base_url` đã lưu trong `config.json`.
-- `--token-env <VAR>`: Tên biến môi trường chứa Bearer token (mặc định đọc `SCRIPT_AUTH_TOKEN` nếu có).
-- `--allow-insecure-http`: Cho phép URL `http://` (không khuyến nghị).
-- `--expected-manifest-sha256 <HEX>`: Ghim SHA-256 của `manifest.sha256`.
-
-#### `ipv6proxy uninstall`
-Dừng toàn bộ service (`ipv6proxy-ui`, `3proxy`, `ndppd`, `ipv6proxy-net`), dọn routing/UFW rule do công cụ quản lý và xóa file cấu hình hệ thống.
-- `--yes`: Xác nhận gỡ cài đặt không cần hỏi lại.
-- `--keep-config`: Giữ lại các file JSON/chứng chỉ trong `/etc/ipv6proxy`.
-- `--json`: Xuất định dạng JSON.
-
----
-
-## 5. Hướng dẫn Web UI tùy chọn
+### 5. Hướng dẫn Web UI tùy chọn
 
 Mặc định Web UI **tắt hoàn toàn (`ui_enabled = false`)** để tiết kiệm RAM (`0 MB`) và thu hẹp bề mặt tấn công.
 
-### Cách 1: Khuyên dùng — Bind `127.0.0.1` + SSH Tunnel
+- **Tính năng trên Web UI**:
+  - **Chuyển ngôn ngữ VI / EN**: Nút chuyển đổi ngôn ngữ trực tiếp trên thanh header (lưu tùy chọn tại trình duyệt).
+  - **Copy All IPv6**: Sao chép nhanh toàn bộ danh sách IPv6 (hoặc danh sách đang lọc) chỉ với 1 lần nhấn.
+  - **Create IPv6**: Tạo hàng loạt proxy ngay trên giao diện web với tùy chọn cổng bắt đầu (`start_port`), giao thức (`http` / `socks5` / `both`) và đủ **3 chế độ xác thực** (`random`, `shared`, `none`).
+  - **Quick Delete by Port**: Xóa nhanh một hoặc nhiều cổng proxy (ví dụ `10000,10001`) trực tiếp từ danh sách hoặc ô nhập nhanh.
 
-1. Bật Web UI trên loopback:
-   ```bash
-   export UI_PASS="MatKhauAdminRatManh123"
-   sudo -E ipv6proxy ui enable --bind 127.0.0.1 --port 8443 --user admin --pass-env UI_PASS
-   unset UI_PASS
-   ```
-   Cổng `8443` **không mở trên UFW** ra Internet.
-2. Mở SSH tunnel từ máy cá nhân tới VPS:
-   ```bash
-   ssh -N -L 8443:127.0.0.1:8443 root@<VPS_IP>
-   ```
-3. Truy cập trình duyệt tại `https://127.0.0.1:8443` (chấp nhận cảnh báo self-signed cert).
+#### Cách 1: Khuyên dùng — Bind `127.0.0.1` + SSH Tunnel
 
-### Cách 2: Mở Public HTTPS (`0.0.0.0`)
+```bash
+export UI_PASS="MatKhauAdminRatManh123"
+sudo -E ipv6proxy ui enable --bind 127.0.0.1 --port 8443 --user admin --pass-env UI_PASS
+unset UI_PASS
+
+# Trên máy cá nhân:
+ssh -N -L 8443:127.0.0.1:8443 root@<VPS_IP>
+```
+Truy cập `https://127.0.0.1:8443`.
+
+#### Cách 2: Mở Public HTTPS (`0.0.0.0`)
 
 ```bash
 export UI_PASS="MatKhauAdminRatManh123"
 sudo -E ipv6proxy ui enable --bind 0.0.0.0 --port 8443 --user admin --pass-env UI_PASS
 unset UI_PASS
 ```
+Tự động cấp chứng chỉ TLS self-signed RSA-2048 (`/etc/ipv6proxy/ui.crt`, `/etc/ipv6proxy/ui.key` quyền `0600`) và mở cổng `8443/tcp` trên UFW (`ipv6proxy-ui`). Tắt bằng `sudo ipv6proxy ui disable`.
 
-- Tự động tạo chứng chỉ TLS self-signed RSA-2048 SHA-256 tại `/etc/ipv6proxy/ui.crt` và `/etc/ipv6proxy/ui.key` (chmod `600`) với SAN `IP:127.0.0.1`, `DNS:localhost` và `IP:<public_ipv4>` (nếu có).
-- Tự động mở cổng `8443/tcp` trên UFW với comment `ipv6proxy-ui`.
-- Để tắt và đóng cổng lại:
-  ```bash
-  sudo ipv6proxy ui disable
-  ```
+### 6. Chế độ định tuyến IPv6, Firewall & Khắc phục sự cố
 
-### Cơ chế bảo mật Web UI
+| Chế độ (`--mode`) | Cơ chế | Khi nào sử dụng |
+| :--- | :--- | :--- |
+| **`local-route-ndppd`** *(mặc định)* | `ip -6 route replace local <subnet> dev lo` + `ip_nonlocal_bind=1` + `proxy_ndp=1` + `ndppd`. | Subnet IPv6 **on-link** (phổ biến nhất trên KVM VPS). |
+| **`local-route`** | `ip -6 route replace local <subnet> dev lo` + `ip_nonlocal_bind=1`, tắt `ndppd`. | Subnet IPv6 đã **routed** thẳng về IPv6 chính của VPS. |
+| **`interface-addr`** | Gán từng IP `/128` lên card mạng qua `ip -6 -batch -`. | Dự phòng nếu kernel/container từ chối `local` route hoặc `throw` route. |
 
-- **Mật khẩu & Lưu trữ**: tối thiểu 10 ký tự, băm bằng PBKDF2-HMAC-SHA256 (`260,000` vòng lặp, salt 16 byte) trong `/etc/ipv6proxy/ui_auth.json` (`0600`). Không có mật khẩu mặc định; server từ chối khởi động nếu chưa cấu hình auth.
-- **Session & CSRF**: cookie `ipv6proxy_session` ký HMAC-SHA256, gắn cờ `HttpOnly; SameSite=Strict` (thêm `Secure` khi bật TLS), hết hạn sau 12 giờ. Mọi request thay đổi dữ liệu (`POST`/`DELETE`) bắt buộc gửi header `X-CSRF-Token`.
-- **Chống brute-force (Rate Limit)**: tối đa `5` lần đăng nhập sai trong `60` giây theo IP; vượt ngưỡng sẽ khóa `300` giây (5 phút) với HTTP `429` và header `Retry-After`.
-- **Header bảo mật**: `Content-Security-Policy: default-src 'self' 'unsafe-inline'`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store` trên API.
+- **Các tệp tin chính trên VPS**: `/opt/ipv6proxy`, `/usr/local/bin/ipv6proxy`, `/etc/ipv6proxy/{config.json,state.json,ui_auth.json,ui.crt,ui.key}`, `/etc/3proxy/3proxy.cfg`, `/etc/ndppd.conf`, `/etc/sysctl.d/99-ipv6proxy.conf`, `/etc/systemd/system/ipv6proxy-{net,ui}.service`.
+- **Xem thêm hướng dẫn build release & self-hosting**: [docs/HOSTING.md](docs/HOSTING.md).
 
 ---
 
-## 6. Chế độ định tuyến IPv6, Firewall & Khắc phục sự cố
+<a id="english"></a>
+## English
 
-### 6.1. So sánh 3 chế độ IPv6 routing
+High-performance **IPv6 HTTP / SOCKS5 Proxy Manager** for Ubuntu 22.04 / 24.04 VPS, powered by **3proxy** on the data plane and **Bash + Python 3 stdlib** on the control plane (no Docker, Node.js, external database, or `pip` packages on the VPS).
 
-| Chế độ (`--mode`) | Cơ chế kernel / daemon | Khi nào sử dụng |
-| :--- | :--- | :--- |
-| **`local-route-ndppd`** *(mặc định)* | `ip -6 route replace local <subnet> dev lo` + `net.ipv6.ip_nonlocal_bind = 1` + `net.ipv6.conf.<iface>.proxy_ndp = 1` + `ndppd` (`static` rule trong `/etc/ndppd.conf`). | Phù hợp hầu hết KVM VPS có subnet IPv6 **on-link** (router nhà cung cấp gửi NDP Neighbor Solicitation cho từng IP). |
-| **`local-route`** | `ip -6 route replace local <subnet> dev lo` + `net.ipv6.ip_nonlocal_bind = 1`, **tắt `ndppd`**. | Dùng khi nhà cung cấp đã **routed** cả subnet IPv6 thẳng về IPv6 chính của VPS (không cần trả lời NDP). |
-| **`interface-addr`** | Gán từng IP proxy lên card mạng bằng `ip -6 -batch -` (`addr replace <ip>/128 dev <iface> nodad`). | Chế độ dự phòng nếu kernel/container từ chối `ip -6 route replace local` hoặc từ chối `throw` route cho gateway nằm trong subnet. |
+- **Bilingual Vietnamese (default) / English**: Live language switching inside the interactive menu (`ipv6proxy`), `--lang {vi,en}` CLI flag, `IPV6PROXY_LANG` environment variable, `install.sh`, and Web UI.
+- **3 proxy authentication modes**: `shared` (single credential pair), `random` (unique per proxy), and `none` (unauthenticated open proxy).
+- **Flexible export formats**: `ip:port:user:pass`, `ipv6` (IPv6 list only), `ipv6:port:user:pass`, `url`, and `json`.
+- **Optional Web UI** (**OFF by default = 0 MB RAM**): **VI / EN toggle**, **Copy All IPv6**, **Create IPv6** (custom start port & all 3 auth modes), and **Quick Delete by Port**, secured with PBKDF2-HMAC-SHA256, `HttpOnly; SameSite=Strict` cookies, CSRF protection, login rate limiting, and TLS >= 1.2.
+- **Live IPv6 exit verification (`ipv6proxy check`)**: Verifies HTTP CONNECT and SOCKS5 egress against each proxy's assigned IPv6.
+- **Fail-closed IPv6 egress**: Blocks IPv4 fallback by default (`-6` + explicit IPv4 deny rules) so the VPS primary IPv4 never leaks.
+- **1-line SHA-256 verified installer**: Supports GitHub and self-hosted release servers via `SCRIPT_BASE_URL`.
 
-### 6.2. Các bảo vệ cốt lõi & lưu ý kỹ thuật
+### 1. System Requirements
 
-- **Giữ nguyên SLAAC / Default Gateway (`accept_ra = 2`)**: `ipv6proxy` cấu hình `net.ipv6.conf.<iface>.accept_ra = 2` trong `/etc/sysctl.d/99-ipv6proxy.conf` và **không** bật `net.ipv6.conf.all.forwarding = 1`, tránh tình trạng VPS bị mất default route IPv6 sau khi áp dụng sysctl hoặc reboot.
-- **Gateway nằm trong subnet (`throw` route)**: Nếu `gateway_ipv6` là địa chỉ global unicast nằm ngay bên trong `subnet_cidr`, `ipv6proxy` tự động thêm `ip -6 route replace throw <gw>/128 table local` để traffic tới gateway không bị route `local <subnet> dev lo` chặn lại. Nếu kernel báo lỗi ở bước này, hãy chuyển sang `--mode interface-addr`:
-  ```bash
-  sudo ipv6proxy net-setup --mode interface-addr
-  ```
-- **Fail-closed IPv6 egress**: Trong `/etc/3proxy/3proxy.cfg`, mọi proxy chạy với cờ `-6` (trừ khi bạn chủ động sửa cấu hình `allow_ipv4_fallback`), đặt `deny * * 0.0.0.0/0` và `deny * * ::ffff:0:0/96` trước `allow <user>`, cùng cấu hình `nserver` mặc định (`8.8.8.8`, `1.1.1.1`) để `3proxy` phân giải bản ghi `AAAA` ổn định. Kết nối tới đích chỉ có IPv4 sẽ bị từ chối thay vì rò IPv4 VPS.
-- **An toàn SSH với UFW**: Trước khi kích hoạt `ufw`, `ipv6proxy` luôn quét các cổng SSH đang lắng nghe (`ss`, `sshd -T`, `ssh.socket`) để mở rule `ipv6proxy-ssh`, bật `IPV6=yes` trong `/etc/default/ufw`, gom dải cổng proxy thành rule `ipv6proxy-port`, và không bao giờ xóa rule UFW do người dùng tự tạo. Nếu hệ thống dùng cơ chế SSH đặc biệt không phát hiện được, hãy truyền `--force-ssh-port <PORT>`.
-
-### 6.3. Đường dẫn tệp tin chính trên VPS
-
-| Đường dẫn | Mục đích |
+| Component | Requirement |
 | :--- | :--- |
-| `/opt/ipv6proxy` | Mã nguồn, `bin/ipv6proxy`, `scripts/`, `systemd/`. |
-| `/usr/local/bin/ipv6proxy` | Symlink tới `/opt/ipv6proxy/bin/ipv6proxy`. |
-| `/etc/ipv6proxy/config.json` | Cấu hình mạng, `3proxy`, Web UI và `script_base_url`. |
-| `/etc/ipv6proxy/state.json` | Trạng thái danh sách proxy (quyền `0600`). |
-| `/etc/ipv6proxy/ui_auth.json` | Hash PBKDF2 admin & session secret Web UI (`0600`). |
-| `/etc/ipv6proxy/ui.crt`, `ui.key` | Chứng chỉ TLS self-signed cho Web UI (`ui.key` quyền `0600`). |
-| `/etc/3proxy/3proxy.cfg` | Cấu hình `3proxy` được sinh tự động. |
-| `/etc/ndppd.conf` | Cấu hình `ndppd` cho chế độ `local-route-ndppd`. |
-| `/etc/sysctl.d/99-ipv6proxy.conf` | Tham số kernel IPv6 & `nf_conntrack_max`. |
-| `/etc/logrotate.d/ipv6proxy-3proxy` | Chính sách xoay vòng log nếu bật `log_to_file`. |
-| `/etc/systemd/system/ipv6proxy-net.service` | Service áp dụng routing khi khởi động (`After=network-online.target`). |
-| `/etc/systemd/system/ipv6proxy-ui.service` | Service Web UI tùy chọn (`MemoryMax=256M`). |
-| `/etc/systemd/system/3proxy.service.d/override.conf` | Override systemd cho `3proxy` (`LimitNOFILE=65535`, `MemoryMax=1200M`). |
+| **Operating System** | **Ubuntu 22.04 LTS** (Python 3.10+) or **Ubuntu 24.04 LTS** (Python 3.12+). `install.sh` rejects non-Ubuntu distributions. |
+| **Minimum Sizing** | **1 vCPU / 2 GB RAM / 40 GB Disk** (`install.sh` warns when RAM < `1800 MB` or free disk < `5120 MB`). |
+| **Virtualization & Network** | **KVM VPS** (or bare-metal) with a **routed** or **on-link** IPv6 subnet (`/48` through `/126`; `/127` and `/128` are rejected). |
+| **Architecture** | `amd64` (`x86_64`) or `arm64` (`aarch64`). |
+| **Privileges** | `root` (or `sudo`). |
 
-### 6.4. Xử lý sự cố thường gặp
+### 2. One-Line Installation (`install.sh`)
 
-- **`ipv6proxy check` báo timeout hoặc exit về primary IPv6**:
-  1. Kiểm tra `ndppd` có chạy không khi dùng `local-route-ndppd`: `systemctl status ndppd`.
-  2. Thử chuyển sang `local-route` (nếu VPS là routed subnet) hoặc `interface-addr`:
-     ```bash
-     sudo ipv6proxy net-setup --mode interface-addr
-     sudo ipv6proxy check
-     ```
-  3. Kiểm tra bảng route và địa chỉ IPv6: `ip -6 addr show`, `ip -6 route show table local`.
-- **`3proxy` không khởi động hoặc lỗi bind port**:
-  - Xem log: `journalctl -u 3proxy -n 50 --no-pager`.
-  - Kiểm tra cổng đã bị dịch vụ khác chiếm chưa: `ss -tlnp`.
-- **Nghi ngờ thiếu file hoặc muốn đồng bộ lại sau khi sửa mạng**:
+#### 2.1. Install from GitHub (default language `vi`) or switch to English (`--lang en`)
+
+```bash
+# Default Vietnamese:
+curl -fsSL https://raw.githubusercontent.com/<OWNER>/<REPO>/main/dist/install.sh | sudo bash
+
+# English:
+curl -fsSL https://raw.githubusercontent.com/<OWNER>/<REPO>/main/dist/install.sh | sudo bash -s -- --lang en
+# Or via environment variable:
+curl -fsSL https://raw.githubusercontent.com/<OWNER>/<REPO>/main/dist/install.sh | sudo IPV6PROXY_LANG=en bash
+```
+
+#### 2.2. Install from a Self-Hosted Server (`SCRIPT_BASE_URL` / `--base-url`)
+
+```bash
+curl -fsSL https://scripts.example.com/install.sh | sudo bash -s -- --lang en --base-url https://scripts.example.com
+# Or:
+curl -fsSL https://scripts.example.com/install.sh | sudo IPV6PROXY_LANG=en SCRIPT_BASE_URL="https://scripts.example.com" bash
+```
+
+#### 2.3. Enable Web UI (`--with-ui`) and Pin SHA-256 (`--expected-manifest-sha256`)
+
+```bash
+curl -fsSL https://scripts.example.com/install.sh | sudo bash -s -- \
+  --lang en \
+  --base-url https://scripts.example.com \
+  --expected-manifest-sha256 <64-HEX-SHA256> \
+  --with-ui
+```
+
+#### 2.4. Private Repo / Bearer Token (`--token` / `SCRIPT_AUTH_TOKEN`)
+
+```bash
+curl -fsSL -H "Authorization: Bearer <TOKEN>" https://scripts.example.com/install.sh | \
+  sudo SCRIPT_AUTH_TOKEN="<TOKEN>" bash -s -- --lang en --base-url https://scripts.example.com
+```
+
+#### 2.5. Temporary Dev HTTP Mode (`--allow-insecure-http`)
+
+> [!WARNING]
+> **SECURITY WARNING:** `install.sh` and `ipv6proxy update` **reject plain `http://` by default**. Use `--allow-insecure-http` only for temporary dev/staging servers, and always pair it with `--expected-manifest-sha256`.
+
+```bash
+curl -fsSL http://scripts.example.com/install.sh | sudo bash -s -- \
+  --lang en \
+  --base-url http://scripts.example.com \
+  --allow-insecure-http \
+  --expected-manifest-sha256 <64-HEX-SHA256>
+```
+
+#### 2.6. Update, Offline Install, and Uninstall
+
+- **Update (`--update`)** — preserves `/etc/ipv6proxy/{config,state,ui_auth}.json` and automatically restarts `ipv6proxy-ui.service` if active:
   ```bash
-  sudo ipv6proxy net-apply
-  sudo systemctl restart 3proxy
+  curl -fsSL https://scripts.example.com/install.sh | sudo bash -s -- --lang en --base-url https://scripts.example.com --update
   ```
+- **Local bundle install (`--local-bundle`)**:
+  ```bash
+  sudo bash install.sh --lang en --local-bundle ./dist
+  ```
+- **Uninstall (`--uninstall`)**:
+  ```bash
+  sudo bash install.sh --lang en --uninstall
+  ```
+
+### 3. Quick Start Workflow
+
+```bash
+sudo ipv6proxy --lang en status
+sudo ipv6proxy --lang en net-setup --auto
+
+# 1) Shared credentials:
+export PROXY_PASS="MyStrongProxyPass123"
+sudo -E ipv6proxy --lang en create --count 50 --start-port 10000 --protocol http --auth-mode shared --user proxyuser --pass-env PROXY_PASS
+unset PROXY_PASS
+
+# 2) Random credentials per proxy:
+sudo ipv6proxy --lang en create --count 20 --start-port 10100 --protocol both --auth-mode random
+
+# 3) No authentication (OPEN proxy — restrict access via firewall/IP allowlist):
+sudo ipv6proxy --lang en create --count 10 --start-port 10200 --protocol http --auth-mode none
+
+# Check & export:
+sudo ipv6proxy --lang en check --workers 25 --timeout 8.0
+sudo ipv6proxy --lang en export --format ip:port:user:pass --output /root/proxies.txt
+sudo ipv6proxy --lang en export --format ipv6 --output /root/ipv6-only.txt
+sudo ipv6proxy --lang en export --format ipv6:port:user:pass --output /root/ipv6-auth.txt
+```
+
+> [!WARNING]
+> **Security Note on `--auth-mode none`:** Unauthenticated proxies allow **anyone** who can reach the VPS `IP:Port` to route traffic through your IPv6 addresses without credentials. Only enable `none` when client source IPs are restricted by an external firewall or isolated network, or switch back with `ipv6proxy passwd --auth-mode shared` / `--random`.
+
+### 4. Interactive Menu & CLI Reference
+
+Run `sudo ipv6proxy --lang en` (or `sudo ipv6proxy menu --lang en`):
+- Options `1..11` cover system status, IPv6 network setup, batch proxy creation (`shared`/`random`/`none`), viewing/exporting, changing credentials/auth mode, IPv6 rotation, liveness checks, deleting proxies, Web UI management, updating, and uninstalling.
+- Option **`12`** switches the interactive menu language live between **Tiếng Việt (VI)** and **English (EN)**.
+- Global flags: `--lang {vi,en}` (defaults to `IPV6PROXY_LANG` or `vi`), `--version`, `-h/--help`.
+- JSON outputs (`--json`) keep stable English schema keys for automation regardless of `--lang`.
+- Key subcommands:
+  - `create --count N [--start-port 10000] [--protocol {http,socks5,both}] [--auth-mode {shared,random,none}] [--user U] [--pass P | --pass-env VAR] [--replace]`
+  - `passwd [--auth-mode {shared,random,none}] [--no-auth] [--random] [--user U] [--pass P | --pass-env VAR] [--ports P1,P2,...]`
+  - `export [--output FILE] [--protocol {http,socks5}] [--format {ip:port:user:pass,ipv6,ipv6:port:user:pass,url,json}]`
+  - `rotate`, `check`, `delete`, `list`, `status`, `net-setup`, `net-apply`, `net-clear`, `ui {enable,disable,passwd,status,serve}`, `update`, `uninstall`
+
+### 5. Optional Web UI
+
+Disabled by default (`ui_enabled = false`, 0 MB RAM). Features include:
+- **VI / EN Toggle** in the UI header.
+- **Copy All IPv6** one-click copy button.
+- **Create IPv6** with custom start port, protocol, and all **3 auth modes** (`random`, `shared`, `none`).
+- **Quick Delete by Port** directly from the proxy table or port input.
+
+Enable locally (recommended, access via `ssh -N -L 8443:127.0.0.1:8443 root@<VPS_IP>`):
+```bash
+export UI_PASS="StrongAdminPass123"
+sudo -E ipv6proxy --lang en ui enable --bind 127.0.0.1 --port 8443 --user admin --pass-env UI_PASS
+unset UI_PASS
+```
+
+### 6. IPv6 Routing Modes & Hosting Guide
+
+- **`local-route-ndppd`** *(default)*: `ip -6 route replace local <subnet> dev lo` + `ip_nonlocal_bind=1` + `proxy_ndp=1` + `ndppd`.
+- **`local-route`**: Same local route without `ndppd` (for routed IPv6 subnets).
+- **`interface-addr`**: Assigns `/128` addresses directly onto `<iface>` via `ip -6 -batch -`.
+- For release packaging, `SCRIPT_BASE_URL` customization, GitHub/self-hosting setup, and live VPS smoke testing, see [docs/HOSTING.md](docs/HOSTING.md).

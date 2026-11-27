@@ -281,7 +281,10 @@ class _ProxyUiRequestHandler(BaseHTTPRequestHandler):
                 items: list[dict[str, Any]] = []
                 for entry in entries:
                     row = entry.to_dict()
-                    if not reveal:
+                    row["has_auth"] = entry.has_auth
+                    if not entry.has_auth:
+                        row["password"] = ""
+                    elif not reveal:
                         row["password"] = "********"
                     items.append(row)
 
@@ -429,6 +432,7 @@ class _ProxyUiRequestHandler(BaseHTTPRequestHandler):
                 ports = _parse_ports_field(body.get("ports"))
                 username = _optional_str(body.get("username"), "username")
                 password = _optional_str(body.get("password"), "password")
+                auth_mode = _optional_str(body.get("auth_mode"), "auth_mode")
                 random_per_proxy = _parse_bool_field(
                     body.get("random_per_proxy", False),
                     "random_per_proxy",
@@ -439,6 +443,7 @@ class _ProxyUiRequestHandler(BaseHTTPRequestHandler):
                         password=password,
                         ports=ports,
                         random_per_proxy=random_per_proxy,
+                        auth_mode=auth_mode,
                     )
                 self._send_json(
                     HTTPStatus.OK,

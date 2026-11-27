@@ -72,8 +72,18 @@ def _validate_proxy_entry(entry: ProxyEntry) -> tuple[int, str, str, str, str]:
                 f"Invalid proxy protocol {protocol!r}; expected one of {sorted(VALID_PROXY_PROTOCOLS)}"
             )
         ipv6 = canonicalize_ipv6(entry.ipv6)
-        username = validate_credential(entry.username, "username")
-        password = validate_credential(entry.password, "password")
+        if not isinstance(entry.username, str) or not isinstance(entry.password, str):
+            raise ProxyConfigError("Proxy username and password must be strings")
+        if entry.username == "" and entry.password == "":
+            username = ""
+            password = ""
+        elif entry.username == "" or entry.password == "":
+            raise ProxyConfigError(
+                "Both username and password must be empty for no-auth, or both must be valid credentials"
+            )
+        else:
+            username = validate_credential(entry.username, "username")
+            password = validate_credential(entry.password, "password")
     except ProxyConfigError:
         raise
     except (ValueError, TypeError) as exc:
@@ -129,18 +139,31 @@ def render_3proxy_config(
 
     ip_flag = "-64" if config.allow_ipv4_fallback else "-6"
     for (username, password), entries in groups.items():
-        lines.extend(
-            [
-                "",
-                "flush",
-                "auth strong",
-                f"users {username}:CL:{password}",
-            ]
-        )
-        if not config.allow_ipv4_fallback:
-            lines.append("deny * * 0.0.0.0/0")
-            lines.append("deny * * ::ffff:0:0/96")
-        lines.append(f"allow {username}")
+        if username == "" and password == "":
+            lines.extend(
+                [
+                    "",
+                    "flush",
+                    "auth none",
+                ]
+            )
+            if not config.allow_ipv4_fallback:
+                lines.append("deny * * 0.0.0.0/0")
+                lines.append("deny * * ::ffff:0:0/96")
+            lines.append("allow *")
+        else:
+            lines.extend(
+                [
+                    "",
+                    "flush",
+                    "auth strong",
+                    f"users {username}:CL:{password}",
+                ]
+            )
+            if not config.allow_ipv4_fallback:
+                lines.append("deny * * 0.0.0.0/0")
+                lines.append("deny * * ::ffff:0:0/96")
+            lines.append(f"allow {username}")
         for port, protocol, ipv6 in entries:
             if protocol == "http":
                 lines.append(f"proxy {ip_flag} -n -a -p{port} -i{bind_ipv4} -e{ipv6}")

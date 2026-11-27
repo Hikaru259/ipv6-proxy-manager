@@ -246,8 +246,10 @@ def check_http_proxy(
     except ValueError as exc:
         return None, str(exc), False
 
-    creds = f"{proxy.username}:{proxy.password}".encode("utf-8")
-    auth_token = base64.b64encode(creds).decode("ascii")
+    auth_token: str | None = None
+    if proxy.has_auth:
+        creds = f"{proxy.username}:{proxy.password}".encode("utf-8")
+        auth_token = base64.b64encode(creds).decode("ascii")
 
     raw_sock: socket.socket | None = None
     active_sock: socket.socket | None = None
@@ -264,12 +266,13 @@ def check_http_proxy(
                 proxy_auth_token=auth_token,
             )
 
-        connect_req = (
-            f"CONNECT {connect_target} HTTP/1.1\r\n"
-            f"Host: {connect_target}\r\n"
-            f"Proxy-Authorization: Basic {auth_token}\r\n"
-            "\r\n"
-        ).encode("ascii")
+        connect_lines = [
+            f"CONNECT {connect_target} HTTP/1.1",
+            f"Host: {connect_target}",
+        ]
+        if auth_token is not None:
+            connect_lines.append(f"Proxy-Authorization: Basic {auth_token}")
+        connect_req = ("\r\n".join(connect_lines) + "\r\n\r\n").encode("ascii")
         raw_sock.sendall(connect_req)
 
         status_code, _headers, _body = _read_http_response(raw_sock, read_body=False)
@@ -324,10 +327,14 @@ def check_socks5_proxy(
     if len(host_bytes) > 255:
         return None, f"Echo hostname too long for SOCKS5: {host!r}", False
 
-    user_bytes = proxy.username.encode("utf-8")
-    pass_bytes = proxy.password.encode("utf-8")
-    if len(user_bytes) > 255 or len(pass_bytes) > 255:
-        return None, "SOCKS5 credentials exceed 255 bytes", True
+    has_auth = proxy.has_auth
+    user_bytes = b""
+    pass_bytes = b""
+    if has_auth:
+        user_bytes = proxy.username.encode("utf-8")
+        pass_bytes = proxy.password.encode("utf-8")
+        if len(user_bytes) > 255 or len(pass_bytes) > 255:
+            return None, "SOCKS5 credentials exceed 255 bytes", True
 
     raw_sock: socket.socket | None = None
     active_sock: socket.socket | None = None
@@ -336,31 +343,43 @@ def check_socks5_proxy(
         active_sock = raw_sock
         raw_sock.settimeout(timeout)
 
-        # RFC 1928 greeting: VER=5, NMETHODS=1, METHOD=2 (username/password)
-        raw_sock.sendall(b"\x05\x01\x02")
-        greeting_reply = _recv_exact(raw_sock, 2)
-        ver, method = greeting_reply[0], greeting_reply[1]
-        if ver != 5:
-            return None, f"Invalid SOCKS5 greeting version: {ver}", False
-        if method == 0xFF:
-            return None, "SOCKS5 proxy rejected authentication methods (0xFF)", True
-        if method != 2:
-            return None, f"Unsupported SOCKS5 auth method selected: {method}", False
+        if has_auth:
+            # RFC 1928 greeting: VER=5, NMETHODS=1, METHOD=2 (username/password)
+            raw_sock.sendall(b"\x05\x01\x02")
+            greeting_reply = _recv_exact(raw_sock, 2)
+            ver, method = greeting_reply[0], greeting_reply[1]
+            if ver != 5:
+                return None, f"Invalid SOCKS5 greeting version: {ver}", False
+            if method == 0xFF:
+                return None, "SOCKS5 proxy rejected authentication methods (0xFF)", True
+            if method != 2:
+                return None, f"Unsupported SOCKS5 auth method selected: {method}", False
 
-        # RFC 1929 username/password subnegotiation
-        auth_req = (
-            bytes([0x01, len(user_bytes)])
-            + user_bytes
-            + bytes([len(pass_bytes)])
-            + pass_bytes
-        )
-        raw_sock.sendall(auth_req)
-        auth_reply = _recv_exact(raw_sock, 2)
-        auth_ver, auth_status = auth_reply[0], auth_reply[1]
-        if auth_ver != 1:
-            return None, f"Invalid SOCKS5 auth reply version: {auth_ver}", False
-        if auth_status != 0:
-            return None, f"SOCKS5 authentication failed (status {auth_status})", True
+            # RFC 1929 username/password subnegotiation
+            auth_req = (
+                bytes([0x01, len(user_bytes)])
+                + user_bytes
+                + bytes([len(pass_bytes)])
+                + pass_bytes
+            )
+            raw_sock.sendall(auth_req)
+            auth_reply = _recv_exact(raw_sock, 2)
+            auth_ver, auth_status = auth_reply[0], auth_reply[1]
+            if auth_ver != 1:
+                return None, f"Invalid SOCKS5 auth reply version: {auth_ver}", False
+            if auth_status != 0:
+                return None, f"SOCKS5 authentication failed (status {auth_status})", True
+        else:
+            # RFC 1928 greeting: VER=5, NMETHODS=1, METHOD=0 (no authentication required)
+            raw_sock.sendall(b"\x05\x01\x00")
+            greeting_reply = _recv_exact(raw_sock, 2)
+            ver, method = greeting_reply[0], greeting_reply[1]
+            if ver != 5:
+                return None, f"Invalid SOCKS5 greeting version: {ver}", False
+            if method == 0xFF:
+                return None, "SOCKS5 proxy rejected authentication methods (0xFF)", True
+            if method != 0:
+                return None, f"Unsupported SOCKS5 auth method selected: {method}", False
 
         # RFC 1928 CONNECT request with ATYP=0x03 (domain name)
         connect_req = (

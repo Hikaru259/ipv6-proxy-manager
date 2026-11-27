@@ -210,13 +210,14 @@ def _make_mock_http_proxy(
     *,
     username: str,
     password: str,
+    require_auth: bool = True,
     routes: dict[str, bytes] | None = None,
     host_overrides: dict[str, str] | None = None,
     sleep_on_target: str | None = None,
     tracker: _ConcurrencyTracker | None = None,
     handler_delay: float = 0.0,
 ) -> tuple[_LocalTCPServer, threading.Thread, threading.Event, list[tuple[str, str]], int]:
-    """Create a local mock HTTP proxy supporting GET, 407 auth, and CONNECT tunnels."""
+    """Create a local mock HTTP proxy supporting GET, 407 auth, no-auth, and CONNECT tunnels."""
     stop_event = threading.Event()
     requests_seen: list[tuple[str, str]] = []
     seen_lock = threading.Lock()
@@ -250,12 +251,21 @@ def _make_mock_http_proxy(
                         headers[k.strip().lower()] = v.strip()
 
                 auth_hdr = headers.get("proxy-authorization", "")
-                if auth_hdr != f"Basic {expected_token}":
+                if require_auth:
+                    if auth_hdr != f"Basic {expected_token}":
+                        self.request.sendall(
+                            b"HTTP/1.1 407 Proxy Authentication Required\r\n"
+                            b'Proxy-Authenticate: Basic realm="mock"\r\n'
+                            b"Connection: close\r\n"
+                            b"\r\n"
+                        )
+                        return
+                elif "proxy-authorization" in headers:
                     self.request.sendall(
-                        b"HTTP/1.1 407 Proxy Authentication Required\r\n"
-                        b'Proxy-Authenticate: Basic realm="mock"\r\n'
+                        b"HTTP/1.1 400 Bad Request\r\n"
                         b"Connection: close\r\n"
                         b"\r\n"
+                        b"unexpected proxy-authorization"
                     )
                     return
 
@@ -320,6 +330,7 @@ def _make_mock_socks5_proxy(
     *,
     username: str,
     password: str,
+    require_auth: bool = True,
     host_overrides: dict[str, str] | None = None,
     port_override: int | None = None,
     reject_methods: bool = False,
@@ -343,21 +354,27 @@ def _make_mock_socks5_proxy(
                 if ver != 5:
                     return
                 methods = _recv_exact(self.request, nmethods)
-                if reject_methods or 0x02 not in methods:
-                    self.request.sendall(b"\x05\xff")
-                    return
-                self.request.sendall(b"\x05\x02")
+                if require_auth:
+                    if reject_methods or 0x02 not in methods:
+                        self.request.sendall(b"\x05\xff")
+                        return
+                    self.request.sendall(b"\x05\x02")
 
-                auth_ver, ulen = _recv_exact(self.request, 2)
-                if auth_ver != 1:
-                    return
-                got_user = _recv_exact(self.request, ulen).decode("utf-8", errors="replace")
-                plen = _recv_exact(self.request, 1)[0]
-                got_pass = _recv_exact(self.request, plen).decode("utf-8", errors="replace")
-                if got_user != username or got_pass != password:
-                    self.request.sendall(b"\x01\x01")
-                    return
-                self.request.sendall(b"\x01\x00")
+                    auth_ver, ulen = _recv_exact(self.request, 2)
+                    if auth_ver != 1:
+                        return
+                    got_user = _recv_exact(self.request, ulen).decode("utf-8", errors="replace")
+                    plen = _recv_exact(self.request, 1)[0]
+                    got_pass = _recv_exact(self.request, plen).decode("utf-8", errors="replace")
+                    if got_user != username or got_pass != password:
+                        self.request.sendall(b"\x01\x01")
+                        return
+                    self.request.sendall(b"\x01\x00")
+                else:
+                    if reject_methods or methods != b"\x00":
+                        self.request.sendall(b"\x05\xff")
+                        return
+                    self.request.sendall(b"\x05\x00")
 
                 hdr = _recv_exact(self.request, 4)
                 req_ver, cmd, _rsv, atyp = hdr[0], hdr[1], hdr[2], hdr[3]
@@ -637,6 +654,53 @@ class TestHttpProxyChecker(unittest.TestCase):
             _stop_server(server, thread, stop_ev)
             echo.close()
 
+    def test_no_auth_http_and_https_connect_omit_proxy_authorization(self) -> None:
+        echo = _EchoServerBundle("2001:0db8::0005\n")
+        http_ep = "http://echo.test/plain"
+        https_ep = f"https://echo.test:{echo.tls_port}/tls"
+        server, thread, stop_ev, seen, port = _make_mock_http_proxy(
+            username="",
+            password="",
+            require_auth=False,
+            routes={
+                http_ep: (
+                    b"HTTP/1.0 200 OK\r\n"
+                    b"Content-Type: text/plain\r\n"
+                    b"Connection: close\r\n"
+                    b"\r\n"
+                    b"2001:0db8::0005\n"
+                )
+            },
+            host_overrides={"echo.test": "127.0.0.1"},
+        )
+        try:
+            proxy = ProxyEntry(
+                port=port,
+                protocol="http",
+                ipv6="2001:db8::5",
+                username="",
+                password="",
+            )
+            res_http = check_single_proxy(proxy, echo_endpoints=[http_ep])
+            self.assertTrue(res_http.ok)
+            self.assertEqual(res_http.observed_ipv6, "2001:db8::5")
+
+            res_https = check_single_proxy(
+                proxy,
+                echo_endpoints=[https_ep],
+                tls_context=echo.client_tls_context,
+            )
+            self.assertTrue(res_https.ok)
+            self.assertEqual(res_https.observed_ipv6, "2001:db8::5")
+            self.assertEqual(
+                seen,
+                [("GET", http_ep), ("CONNECT", f"echo.test:{echo.tls_port}")],
+            )
+            self.assertEqual(echo.seen_paths, ["tls:/tls"])
+        finally:
+            _stop_server(server, thread, stop_ev)
+            echo.close()
+
 
 class TestSocks5ProxyChecker(unittest.TestCase):
     def test_valid_auth_connect_domain_and_ipv6_echo(self) -> None:
@@ -731,6 +795,71 @@ class TestSocks5ProxyChecker(unittest.TestCase):
             )
             self.assertFalse(result.ok)
             self.assertIn("0xff", (result.error or "").lower())
+        finally:
+            _stop_server(server, thread, stop_ev)
+
+    def test_no_auth_socks5_http_and_https_skip_rfc1929(self) -> None:
+        echo = _EchoServerBundle("2001:0db8::002b\n")
+        server, thread, stop_ev, connects, port = _make_mock_socks5_proxy(
+            username="",
+            password="",
+            require_auth=False,
+            host_overrides={"echo.test": "127.0.0.1"},
+        )
+        try:
+            proxy = ProxyEntry(
+                port=port,
+                protocol="socks5",
+                ipv6="2001:db8::2b",
+                username="",
+                password="",
+            )
+            http_ep = f"http://echo.test:{echo.plain_port}/v6"
+            https_ep = f"https://echo.test:{echo.tls_port}/v6"
+
+            res_http = check_single_proxy(proxy, echo_endpoints=[http_ep])
+            self.assertTrue(res_http.ok)
+            self.assertEqual(res_http.observed_ipv6, "2001:db8::2b")
+
+            res_https = check_single_proxy(
+                proxy,
+                echo_endpoints=[https_ep],
+                tls_context=echo.client_tls_context,
+            )
+            self.assertTrue(res_https.ok)
+            self.assertEqual(res_https.observed_ipv6, "2001:db8::2b")
+            self.assertEqual(
+                connects,
+                [("echo.test", echo.plain_port), ("echo.test", echo.tls_port)],
+            )
+            self.assertEqual(echo.seen_paths, ["/v6", "tls:/v6"])
+        finally:
+            _stop_server(server, thread, stop_ev)
+            echo.close()
+
+    def test_no_auth_socks5_0xff_rejection_is_auth_error(self) -> None:
+        server, thread, stop_ev, _connects, port = _make_mock_socks5_proxy(
+            username="",
+            password="",
+            require_auth=False,
+            reject_methods=True,
+        )
+        try:
+            proxy = ProxyEntry(
+                port=port,
+                protocol="socks5",
+                ipv6="2001:db8::2b",
+                username="",
+                password="",
+            )
+            obs, err, is_auth = check_socks5_proxy(
+                "127.0.0.1",
+                proxy,
+                "http://echo.test:80/1",
+            )
+            self.assertIsNone(obs)
+            self.assertTrue(is_auth)
+            self.assertIn("0xff", (err or "").lower())
         finally:
             _stop_server(server, thread, stop_ev)
 

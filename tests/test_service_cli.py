@@ -922,6 +922,153 @@ class TestCliSubcommandsAndMenu(unittest.TestCase):
         self.assertIn("198.51.100.90:10000:menuuser:MenuPass123", output)
         self.assertIn("Đã thoát.", output)
 
+    def test_bilingual_lang_cli_and_interactive_menu_switch(self) -> None:
+        self.mgr.setup_network(
+            subnet_cidr="2001:db8:13::/64",
+            gateway_ipv6="fe80::1",
+            interface="ens3",
+            routing_mode="local-route",
+            public_ipv4="198.51.100.91",
+            bind_ipv4="0.0.0.0",
+            primary_ipv6="2001:db8:13::10",
+        )
+
+        # Default (unset IPV6PROXY_LANG) -> Vietnamese
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("IPV6PROXY_LANG", None)
+            out, err = io.StringIO(), io.StringIO()
+            rc = main(["status"], manager=self.mgr, stdout=out, stderr=err)
+            self.assertEqual(rc, 0, err.getvalue())
+            self.assertIn("Giao diện:", out.getvalue())
+
+        # Invalid IPV6PROXY_LANG falls back to Vietnamese
+        with mock.patch.dict(os.environ, {"IPV6PROXY_LANG": "fr"}):
+            out, err = io.StringIO(), io.StringIO()
+            rc = main(["list"], manager=self.mgr, stdout=out, stderr=err)
+            self.assertEqual(rc, 0, err.getvalue())
+            self.assertIn("Chưa có proxy", out.getvalue())
+
+        # IPV6PROXY_LANG=en -> English
+        with mock.patch.dict(os.environ, {"IPV6PROXY_LANG": "en"}):
+            out, err = io.StringIO(), io.StringIO()
+            rc = main(["status"], manager=self.mgr, stdout=out, stderr=err)
+            self.assertEqual(rc, 0, err.getvalue())
+            self.assertIn("Interface:", out.getvalue())
+            self.assertIn("Services:", out.getvalue())
+
+        # --lang en overrides env (both before and after subcommand)
+        with mock.patch.dict(os.environ, {"IPV6PROXY_LANG": "vi"}):
+            out, err = io.StringIO(), io.StringIO()
+            rc = main(["--lang", "en", "list"], manager=self.mgr, stdout=out, stderr=err)
+            self.assertEqual(rc, 0, err.getvalue())
+            self.assertIn("No proxies configured.", out.getvalue())
+
+            out, err = io.StringIO(), io.StringIO()
+            rc = main(["status", "--lang", "en"], manager=self.mgr, stdout=out, stderr=err)
+            self.assertEqual(rc, 0, err.getvalue())
+            self.assertIn("Routing mode:", out.getvalue())
+
+        # Interactive menu live language switch (VI -> EN -> VI) via option 12
+        stdin = io.StringIO("12\n12\n0\n")
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        rc = main(["menu"], manager=self.mgr, stdin=stdin, stdout=stdout, stderr=stderr)
+        self.assertEqual(rc, 0, stderr.getvalue())
+        menu_out = stdout.getvalue()
+        self.assertIn("12. Chuyển ngôn ngữ -> English (EN)", menu_out)
+        self.assertIn("Language switched to English (EN).", menu_out)
+        self.assertIn("11. Uninstall Completely", menu_out)
+        self.assertIn("12. Switch language -> Tiếng Việt (VI)", menu_out)
+        self.assertIn("Đã chuyển ngôn ngữ sang Tiếng Việt (VI).", menu_out)
+        self.assertIn("Đã thoát.", menu_out)
+
+    def test_create_and_passwd_auth_mode_none_and_export_ipv6_formats(self) -> None:
+        parser = build_parser()
+        ns_create = parser.parse_args(["create", "--count", "2", "--auth-mode", "none"])
+        self.assertEqual(ns_create.auth_mode, "none")
+
+        ns_passwd_mode = parser.parse_args(["passwd", "--auth-mode", "none"])
+        self.assertEqual(ns_passwd_mode.auth_mode, "none")
+
+        ns_passwd_flag = parser.parse_args(["passwd", "--no-auth", "--ports", "10000"])
+        self.assertTrue(ns_passwd_flag.no_auth)
+
+        ns_exp_v6 = parser.parse_args(["export", "--format", "ipv6"])
+        self.assertEqual(ns_exp_v6.fmt, "ipv6")
+
+        ns_exp_v6_full = parser.parse_args(["export", "--format", "ipv6:port:user:pass"])
+        self.assertEqual(ns_exp_v6_full.fmt, "ipv6:port:user:pass")
+
+        self.mgr.setup_network(
+            subnet_cidr="2001:db8:14::/64",
+            gateway_ipv6="fe80::1",
+            interface="ens3",
+            routing_mode="local-route",
+            public_ipv4="198.51.100.92",
+            bind_ipv4="0.0.0.0",
+            primary_ipv6="2001:db8:14::10",
+        )
+
+        # Reject --user with --auth-mode none or --no-auth
+        out, err = io.StringIO(), io.StringIO()
+        rc = main(["create", "--count", "1", "--auth-mode", "none", "--user", "baduser"], manager=self.mgr, stdout=out, stderr=err)
+        self.assertNotEqual(rc, 0)
+
+        out, err = io.StringIO(), io.StringIO()
+        rc = main(["passwd", "--no-auth", "--user", "baduser"], manager=self.mgr, stdout=out, stderr=err)
+        self.assertNotEqual(rc, 0)
+
+        # Create proxies with --auth-mode none
+        out, err = io.StringIO(), io.StringIO()
+        rc = main(
+            ["create", "--count", "2", "--start-port", "10000", "--auth-mode", "none", "--json"],
+            manager=self.mgr,
+            stdout=out,
+            stderr=err,
+        )
+        self.assertEqual(rc, 0, err.getvalue())
+        created = json.loads(out.getvalue())["created"]
+        self.assertEqual(len(created), 2)
+        self.assertEqual(created[0]["username"], "")
+        self.assertEqual(created[0]["password"], "")
+
+        # export --format ipv6
+        out, err = io.StringIO(), io.StringIO()
+        rc = main(["export", "--format", "ipv6"], manager=self.mgr, stdout=out, stderr=err)
+        self.assertEqual(rc, 0, err.getvalue())
+        v6_lines = out.getvalue().strip().splitlines()
+        self.assertEqual(v6_lines, [created[0]["ipv6"], created[1]["ipv6"]])
+
+        # Switch to shared credentials via passwd --auth-mode shared, then export ipv6:port:user:pass
+        out, err = io.StringIO(), io.StringIO()
+        rc = main(
+            ["passwd", "--auth-mode", "shared", "--user", "shared1", "--pass", "SharedPass99", "--json"],
+            manager=self.mgr,
+            stdout=out,
+            stderr=err,
+        )
+        self.assertEqual(rc, 0, err.getvalue())
+
+        out, err = io.StringIO(), io.StringIO()
+        rc = main(["export", "--format", "ipv6:port:user:pass"], manager=self.mgr, stdout=out, stderr=err)
+        self.assertEqual(rc, 0, err.getvalue())
+        v6_full_lines = out.getvalue().strip().splitlines()
+        self.assertEqual(v6_full_lines[0], f"[{created[0]['ipv6']}]:10000:shared1:SharedPass99")
+
+        # Switch port 10000 back to no-auth via passwd --auth-mode none
+        out, err = io.StringIO(), io.StringIO()
+        rc = main(
+            ["passwd", "--auth-mode", "none", "--ports", "10000", "--json"],
+            manager=self.mgr,
+            stdout=out,
+            stderr=err,
+        )
+        self.assertEqual(rc, 0, err.getvalue())
+        updated = json.loads(out.getvalue())["updated"]
+        self.assertEqual(len(updated), 1)
+        self.assertEqual(updated[0]["username"], "")
+        self.assertEqual(updated[0]["password"], "")
+
 
 if __name__ == "__main__":
     unittest.main()

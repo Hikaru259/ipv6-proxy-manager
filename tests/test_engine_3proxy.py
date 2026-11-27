@@ -227,6 +227,99 @@ class TestRender3proxyConfig(unittest.TestCase):
         rendered, _ = render_3proxy_config(AppConfig(), state, arch="amd64")
         self.assertNotIn("auth none", rendered)
 
+    def test_no_auth_rendering_and_mixed_auth_blocks(self) -> None:
+        no_auth_entries = [
+            ProxyEntry(
+                port=10000,
+                protocol="http",
+                ipv6="2001:db8:1::10",
+                username="",
+                password="",
+            ),
+            ProxyEntry(
+                port=10001,
+                protocol="socks5",
+                ipv6="2001:db8:1::11",
+                username="",
+                password="",
+            ),
+        ]
+        strict_cfg, _ = render_3proxy_config(
+            AppConfig(allow_ipv4_fallback=False),
+            ProxyState(proxies=no_auth_entries),
+            arch="amd64",
+        )
+        strict_lines = strict_cfg.splitlines()
+        self.assertEqual(strict_lines.count("flush"), 1)
+        self.assertEqual(strict_lines.count("auth none"), 1)
+        self.assertNotIn("auth strong", strict_lines)
+        self.assertFalse(any(line.startswith("users ") for line in strict_lines))
+        auth_idx = strict_lines.index("auth none")
+        self.assertEqual(strict_lines[auth_idx - 1], "flush")
+        self.assertEqual(strict_lines[auth_idx + 1], "deny * * 0.0.0.0/0")
+        self.assertEqual(strict_lines[auth_idx + 2], "deny * * ::ffff:0:0/96")
+        self.assertEqual(strict_lines[auth_idx + 3], "allow *")
+        self.assertEqual(
+            strict_lines[auth_idx + 4],
+            "proxy -6 -n -a -p10000 -i0.0.0.0 -e2001:db8:1::10",
+        )
+        self.assertEqual(
+            strict_lines[auth_idx + 5],
+            "socks -6 -n -p10001 -i0.0.0.0 -e2001:db8:1::11",
+        )
+
+        fallback_cfg, _ = render_3proxy_config(
+            AppConfig(allow_ipv4_fallback=True),
+            ProxyState(proxies=no_auth_entries),
+            arch="amd64",
+        )
+        fallback_lines = fallback_cfg.splitlines()
+        self.assertNotIn("deny * * 0.0.0.0/0", fallback_lines)
+        self.assertNotIn("deny * * ::ffff:0:0/96", fallback_lines)
+        self.assertIn("allow *", fallback_lines)
+        self.assertIn("proxy -64 -n -a -p10000 -i0.0.0.0 -e2001:db8:1::10", fallback_lines)
+
+        mixed_entries = [
+            ProxyEntry(
+                port=10000,
+                protocol="http",
+                ipv6="2001:db8:1::10",
+                username="",
+                password="",
+            ),
+            ProxyEntry(
+                port=10001,
+                protocol="socks5",
+                ipv6="2001:db8:1::11",
+                username="alice_user",
+                password="alice_password",
+            ),
+            ProxyEntry(
+                port=10002,
+                protocol="http",
+                ipv6="2001:db8:1::12",
+                username="",
+                password="",
+            ),
+        ]
+        mixed_cfg, _ = render_3proxy_config(
+            AppConfig(allow_ipv4_fallback=False),
+            ProxyState(proxies=mixed_entries),
+            arch="amd64",
+        )
+        mixed_lines = mixed_cfg.splitlines()
+        self.assertEqual(mixed_lines.count("flush"), 2)
+        self.assertEqual(mixed_lines.count("auth none"), 1)
+        self.assertEqual(mixed_lines.count("auth strong"), 1)
+        self.assertEqual(mixed_lines.count("allow *"), 1)
+        self.assertEqual(mixed_lines.count("allow alice_user"), 1)
+        self.assertIn("users alice_user:CL:alice_password", mixed_lines)
+        none_idx = mixed_lines.index("auth none")
+        strong_idx = mixed_lines.index("auth strong")
+        self.assertLess(none_idx, strong_idx)
+        self.assertEqual(mixed_lines[strong_idx - 1], "flush")
+        self.assertEqual(mixed_lines[strong_idx - 2], "")
+
     def test_proxy_soft_and_hard_limits(self) -> None:
         config = AppConfig()
 

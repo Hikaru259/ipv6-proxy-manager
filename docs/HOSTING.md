@@ -1,13 +1,140 @@
-# Hosting, Release Packaging & VPS Verification Guide
+# Hướng dẫn Hosting, Đóng gói Release & Kiểm thử VPS / Hosting, Release Packaging & VPS Verification Guide
 
-This guide covers building deterministic release artifacts for `ipv6proxy`, hosting them on **GitHub** or a **self-hosted HTTP/HTTPS server**, migrating seamlessly from a temporary dev server to production, and running end-to-end verification on a disposable Ubuntu 22.04 / 24.04 VPS.
+[Tiếng Việt](#tieng-viet) | [English](#english)
 
 > [!CAUTION]
-> **Secret Hygiene:** Never commit real VPS IP addresses, SSH private keys, passwords, Personal Access Tokens (PATs), Bearer tokens, or `.env` files to Git. Supply credentials at runtime only.
+> **Bảo mật / Secret Hygiene:** Không bao giờ commit IP VPS thật, SSH private key, mật khẩu, Personal Access Token (PAT), Bearer token hoặc file `.env` lên Git. Luôn truyền thông tin nhạy cảm lúc chạy (runtime).
 
 ---
 
-## 1. Build Release Artifacts
+<a id="tieng-viet"></a>
+## Tiếng Việt
+
+Tài liệu này hướng dẫn cách đóng gói bản phát hành chuẩn xác cho `ipv6proxy`, lưu trữ trên **GitHub** hoặc **server HTTP/HTTPS tự host (`SCRIPT_BASE_URL`)**, nâng cấp từ dev lên production và chạy kiểm thử đầu-cuối trên VPS Ubuntu 22.04 / 24.04.
+
+### 1. Đóng gói Release Artifacts
+
+Cả `scripts/build-release.sh` (Linux/macOS/Git Bash) và `scripts/build_release.py` (Python 3.10+ đa nền tảng, gồm cả Windows) đều tạo gói release đồng nhất (deterministic):
+
+```bash
+# Trên Linux / macOS / Git Bash:
+./scripts/build-release.sh --out dist
+
+# Hoặc đa nền tảng bằng Python:
+python scripts/build_release.py --out dist
+```
+
+Các file tạo ra trong `dist/`:
+
+| File | Mục đích |
+| :--- | :--- |
+| `dist/ipv6proxy-bundle.tar.gz` | File nén PAX deterministic (`mtime=0`, `uid/gid=0`, `0755` cho `bin/` & `scripts/*.sh`, `0644` cho Python/systemd). |
+| `dist/install.sh` | Bản sao `install.sh` đồng bộ với bundle. |
+| `dist/manifest.sha256` | Mã SHA-256 của cả `ipv6proxy-bundle.tar.gz` và `install.sh`. |
+
+Lấy mã SHA-256 của `manifest.sha256` để ghim bảo mật (`--expected-manifest-sha256`):
+
+```bash
+sha256sum dist/manifest.sha256
+```
+
+### 2. Phương án A: Hosting trên GitHub
+
+#### A1. Public GitHub Repository (nhánh `dist/`)
+
+Mặc định trong `install.sh`:
+```bash
+SCRIPT_BASE_URL="${SCRIPT_BASE_URL:-https://raw.githubusercontent.com/<OWNER>/<REPO>/main/dist}"
+IPV6PROXY_LANG="${IPV6PROXY_LANG:-vi}"
+```
+
+Cài đặt (mặc định Tiếng Việt `--lang vi`, hoặc thêm `--lang en` / `IPV6PROXY_LANG=en`):
+```bash
+curl -fsSL https://raw.githubusercontent.com/<OWNER>/<REPO>/main/dist/install.sh | \
+  sudo bash -s -- --lang vi --base-url https://raw.githubusercontent.com/<OWNER>/<REPO>/main/dist
+```
+
+#### A2. GitHub Releases (Khuyên dùng cho bản gắn tag)
+
+```bash
+curl -fsSL https://github.com/<OWNER>/<REPO>/releases/download/<TAG>/install.sh | \
+  sudo SCRIPT_RELEASE_TAG="<TAG>" bash -s -- \
+    --base-url https://github.com/<OWNER>/<REPO>/releases/download/<TAG> \
+    --expected-manifest-sha256 <64-HEX-SHA256>
+```
+
+#### A3. Private GitHub Repository (dùng PAT)
+
+Tạo **fine-grained PAT** chỉ đọc `Contents` và truyền lúc chạy qua `SCRIPT_AUTH_TOKEN` hoặc `--token`:
+```bash
+curl -fsSL -H "Authorization: Bearer <GITHUB_PAT>" \
+  https://raw.githubusercontent.com/<OWNER>/<REPO>/main/dist/install.sh | \
+  sudo SCRIPT_AUTH_TOKEN="<GITHUB_PAT>" bash -s -- \
+    --base-url https://raw.githubusercontent.com/<OWNER>/<REPO>/main/dist
+```
+
+Khi cập nhật sau này:
+```bash
+export SCRIPT_AUTH_TOKEN="<GITHUB_PAT>"
+sudo -E ipv6proxy update --token-env SCRIPT_AUTH_TOKEN
+unset SCRIPT_AUTH_TOKEN
+```
+
+### 3. Phương án B: Server Tự Host (`SCRIPT_BASE_URL`: Dev -> Production)
+
+#### Giai đoạn 1: Dev Server tạm thời (HTTP)
+
+Phục vụ thư mục `dist/` cục bộ bằng Python:
+```bash
+python3 -m http.server 8080 --directory dist --bind 127.0.0.1
+```
+
+`install.sh` **từ chối `http://`** trừ khi truyền `--allow-insecure-http` (nên luôn kèm `--expected-manifest-sha256`):
+```bash
+curl -fsSL http://scripts.example.com:8080/install.sh | sudo bash -s -- \
+  --base-url http://scripts.example.com:8080 \
+  --allow-insecure-http \
+  --expected-manifest-sha256 <64-HEX-SHA256>
+```
+
+#### Giai đoạn 2: Production Custom HTTPS Server
+
+1. Cấu hình **Nginx** ([nginx-selfhost.conf.example](nginx-selfhost.conf.example)) hoặc **Caddy** ([caddy-selfhost.Caddyfile.example](caddy-selfhost.Caddyfile.example)) phục vụ `/srv/ipv6proxy/dist` qua HTTPS.
+2. Tải 3 file trong `dist/` (`install.sh`, `ipv6proxy-bundle.tar.gz`, `manifest.sha256`) lên `/srv/ipv6proxy/dist/`.
+3. Tùy chỉnh `SCRIPT_BASE_URL` ở dòng 7 của `install.sh` (rồi build lại `dist/`) hoặc truyền `--base-url https://scripts.example.com` lúc cài:
+   ```bash
+   curl -fsSL https://scripts.example.com/install.sh | sudo bash -s -- \
+     --base-url https://scripts.example.com \
+     --expected-manifest-sha256 <64-HEX-SHA256>
+   ```
+4. `install.sh` tự lưu `script_base_url` vào `/etc/ipv6proxy/config.json`. Khi nâng cấp (`--update` hoặc `ipv6proxy update`), nếu Web UI (`ipv6proxy-ui.service`) đang bật, `install.sh` sẽ tự động restart service để phục vụ giao diện mới ngay lập tức.
+
+### 4. Tổng quan tính năng vận hành (CLI & Web UI)
+
+- **3 chế độ xác thực proxy**: `random` (user/pass ngẫu nhiên từng cổng), `shared` (dùng chung user/pass), và `none` (proxy mở không cần mật khẩu).
+  > [!WARNING]
+  > **Bảo mật chế độ `none`:** Bất kỳ nguồn IP nào truy cập được `IP:Port` đều dùng được proxy không cần xác thực. Chỉ bật `none` khi có firewall/IP allowlist bảo vệ.
+- **Định dạng xuất (`ipv6proxy export --format ...`)**: `ip:port:user:pass`, `ipv6`, `ipv6:port:user:pass`, `url`, `json`.
+- **Web UI (`--with-ui` hoặc `ipv6proxy ui enable`)**: hỗ trợ nút chuyển **VI / EN**, **Copy All IPv6**, **Create IPv6** (chọn cổng bắt đầu & 3 chế độ xác thực), và **Quick Delete by Port**.
+
+### 5. Kiểm thử Smoke Test trên VPS (`scripts/vps-smoke-test.sh`)
+
+```bash
+python3 scripts/build_release.py --out dist
+ssh ipv6-test-vps 'mkdir -p /tmp/ipv6proxy-smoke'
+scp -r dist scripts/vps-smoke-test.sh ipv6-test-vps:/tmp/ipv6proxy-smoke/
+ssh ipv6-test-vps 'sudo bash /tmp/ipv6proxy-smoke/vps-smoke-test.sh --bundle-dir /tmp/ipv6proxy-smoke/dist'
+ssh ipv6-test-vps 'sudo rm -rf /tmp/ipv6proxy-smoke'
+```
+
+---
+
+<a id="english"></a>
+## English
+
+This guide covers building deterministic release artifacts for `ipv6proxy`, hosting them on **GitHub** or a **self-hosted HTTP/HTTPS server (`SCRIPT_BASE_URL`)**, migrating seamlessly from a temporary dev server to production, and running end-to-end verification on a disposable Ubuntu 22.04 / 24.04 VPS.
+
+### 1. Build Release Artifacts
 
 Both `scripts/build-release.sh` (Linux/macOS/Git Bash) and `scripts/build_release.py` (cross-platform Python 3.10+, including Windows) build deterministic release artifacts:
 
@@ -35,26 +162,25 @@ Compute the manifest pin hash (optional, for `--expected-manifest-sha256`):
 sha256sum dist/manifest.sha256
 ```
 
----
+### 2. Option A: Hosting on GitHub
 
-## 2. Option A: Hosting on GitHub
-
-### A1. Public GitHub Repository (Branch `dist/`)
+#### A1. Public GitHub Repository (Branch `dist/`)
 
 By default, `install.sh` sets:
 
 ```bash
 SCRIPT_BASE_URL="${SCRIPT_BASE_URL:-https://raw.githubusercontent.com/<OWNER>/<REPO>/main/dist}"
+IPV6PROXY_LANG="${IPV6PROXY_LANG:-vi}"
 ```
 
-If you publish `dist/install.sh`, `dist/ipv6proxy-bundle.tar.gz`, and `dist/manifest.sha256` to a release branch or `main/dist` (note: `.gitignore` ignores `dist/` by default so build outputs aren't committed accidentally):
+Install with English or Vietnamese output via `--lang <vi|en>` or `IPV6PROXY_LANG`:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/<OWNER>/<REPO>/main/dist/install.sh | \
-  sudo bash -s -- --base-url https://raw.githubusercontent.com/<OWNER>/<REPO>/main/dist
+  sudo bash -s -- --lang en --base-url https://raw.githubusercontent.com/<OWNER>/<REPO>/main/dist
 ```
 
-### A2. GitHub Releases (Recommended for Tagged Versions)
+#### A2. GitHub Releases (Recommended for Tagged Versions)
 
 1. Tag your release and build `dist/`:
    ```bash
@@ -64,12 +190,12 @@ curl -fsSL https://raw.githubusercontent.com/<OWNER>/<REPO>/main/dist/install.sh
 3. Install on an Ubuntu 22.04 / 24.04 VPS:
    ```bash
    curl -fsSL https://github.com/<OWNER>/<REPO>/releases/download/<TAG>/install.sh | \
-     sudo SCRIPT_RELEASE_TAG="<TAG>" bash -s -- \
+     sudo SCRIPT_RELEASE_TAG="<TAG>" IPV6PROXY_LANG=en bash -s -- \
        --base-url https://github.com/<OWNER>/<REPO>/releases/download/<TAG> \
        --expected-manifest-sha256 <64-HEX-SHA256>
    ```
 
-### A3. Private GitHub Repository (with PAT)
+#### A3. Private GitHub Repository (with PAT)
 
 Create a **fine-grained Personal Access Token** with read-only `Contents` access to the repository, and pass it at runtime via `SCRIPT_AUTH_TOKEN` or `--token`:
 
@@ -77,6 +203,7 @@ Create a **fine-grained Personal Access Token** with read-only `Contents` access
 curl -fsSL -H "Authorization: Bearer <GITHUB_PAT>" \
   https://raw.githubusercontent.com/<OWNER>/<REPO>/main/dist/install.sh | \
   sudo SCRIPT_AUTH_TOKEN="<GITHUB_PAT>" bash -s -- \
+    --lang en \
     --base-url https://raw.githubusercontent.com/<OWNER>/<REPO>/main/dist
 ```
 
@@ -84,15 +211,13 @@ For future upgrades via `ipv6proxy update`:
 
 ```bash
 export SCRIPT_AUTH_TOKEN="<GITHUB_PAT>"
-sudo -E ipv6proxy update --token-env SCRIPT_AUTH_TOKEN
+sudo -E ipv6proxy --lang en update --token-env SCRIPT_AUTH_TOKEN
 unset SCRIPT_AUTH_TOKEN
 ```
 
----
+### 3. Option B: Self-Hosted Server (Temporary Dev -> Production)
 
-## 3. Option B: Self-Hosted Server (Temporary Dev -> Production)
-
-### Phase 1: Temporary Dev Server (HTTP)
+#### Phase 1: Temporary Dev Server (HTTP)
 
 During local/staging testing, you can serve `dist/` directly over plain HTTP using Python's built-in file server:
 
@@ -104,12 +229,13 @@ On a test VPS pointing at a temporary plain-HTTP server, `install.sh` **rejects 
 
 ```bash
 curl -fsSL http://scripts.example.com:8080/install.sh | sudo bash -s -- \
+  --lang en \
   --base-url http://scripts.example.com:8080 \
   --allow-insecure-http \
   --expected-manifest-sha256 <64-HEX-SHA256>
 ```
 
-### Phase 2: Production Custom HTTPS Server
+#### Phase 2: Production Custom HTTPS Server
 
 1. Configure **Nginx** ([nginx-selfhost.conf.example](nginx-selfhost.conf.example)) or **Caddy** ([caddy-selfhost.Caddyfile.example](caddy-selfhost.Caddyfile.example)) on `scripts.example.com` to serve `/srv/ipv6proxy/dist` over HTTPS.
 2. Upload the contents of `dist/` (`install.sh`, `ipv6proxy-bundle.tar.gz`, `manifest.sha256`) to `/srv/ipv6proxy/dist/`.
@@ -125,21 +251,24 @@ curl -fsSL http://scripts.example.com:8080/install.sh | sudo bash -s -- \
 4. Pin `EXPECTED_MANIFEST_SHA256` in `install.sh` or pass `--expected-manifest-sha256 <64-HEX-SHA256>` on the command line:
    ```bash
    curl -fsSL https://scripts.example.com/install.sh | sudo bash -s -- \
+     --lang en \
      --base-url https://scripts.example.com \
      --expected-manifest-sha256 <64-HEX-SHA256>
    ```
-5. `install.sh` records `script_base_url` into `/etc/ipv6proxy/config.json`. Subsequent updates only require:
+5. `install.sh` records `script_base_url` into `/etc/ipv6proxy/config.json`. During `--update`, if `ipv6proxy-ui.service` is already active, `install.sh` automatically restarts it to serve the updated Web UI. Subsequent CLI updates only require:
    ```bash
-   sudo ipv6proxy update --expected-manifest-sha256 <NEW_64_HEX_SHA256>
-   ```
-   If you also switched hosting URLs on an already-installed VPS, pass `--base-url`:
-   ```bash
-   sudo ipv6proxy update --base-url https://scripts.example.com
+   sudo ipv6proxy --lang en update --expected-manifest-sha256 <NEW_64_HEX_SHA256>
    ```
 
----
+### 4. Operational Features Summary (CLI & Web UI)
 
-## 4. Safe Live VPS Smoke Testing (`scripts/vps-smoke-test.sh`)
+- **3 Proxy Auth Modes**: `random` (unique credentials per proxy), `shared` (single user/pass pair), and `none` (unauthenticated open proxy).
+  > [!WARNING]
+  > **Security Note for `none`:** Anyone able to connect to `IP:Port` can use an unauthenticated proxy. Restrict client IPs via firewall/allowlist when using `--auth-mode none`.
+- **Export Formats (`ipv6proxy export --format ...`)**: `ip:port:user:pass`, `ipv6`, `ipv6:port:user:pass`, `url`, `json`.
+- **Optional Web UI (`--with-ui` or `ipv6proxy ui enable`)**: includes a live **VI / EN toggle**, **Copy All IPv6**, **Create IPv6** (start port + all 3 auth modes), and **Quick Delete by Port**.
+
+### 5. Safe Live VPS Smoke Testing (`scripts/vps-smoke-test.sh`)
 
 Run `scripts/vps-smoke-test.sh` only against a **disposable / staging Ubuntu 22.04 or 24.04 VPS** using runtime SSH aliases or keys:
 
@@ -152,7 +281,7 @@ Run `scripts/vps-smoke-test.sh` only against a **disposable / staging Ubuntu 22.
    ssh ipv6-test-vps 'mkdir -p /tmp/ipv6proxy-smoke'
    scp -r dist scripts/vps-smoke-test.sh ipv6-test-vps:/tmp/ipv6proxy-smoke/
    ```
-3. Run the smoke test on the VPS (verifies tamper rejection, clean install, UI disabled by default, HTTP+SOCKS5 IPv6 egress, no-IPv4-leak fail-closed check, rotation, `ipv6proxy check --json`, opt-in Web UI HTTPS login/API, service restart persistence, UFW SSH guard, RSS budget, and clean `uninstall --yes`):
+3. Run the smoke test on the VPS:
    ```bash
    ssh ipv6-test-vps 'sudo bash /tmp/ipv6proxy-smoke/vps-smoke-test.sh --bundle-dir /tmp/ipv6proxy-smoke/dist'
    ```

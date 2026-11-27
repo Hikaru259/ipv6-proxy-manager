@@ -1,4 +1,4 @@
-"""Command-line interface and interactive levip6-style menu for ipv6proxy."""
+"""Command-line interface and interactive bilingual menu for ipv6proxy."""
 
 from __future__ import annotations
 
@@ -26,7 +26,308 @@ from .ui_auth import UiAuthError, UiAuthManager
 
 _SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}\Z", re.ASCII)
 _MANIFEST_INSTALLER_RE = re.compile(r"^([0-9a-fA-F]{64})  install\.sh$", re.ASCII)
-_EXPORT_FORMATS = ("ip:port:user:pass", "user:pass@ip:port", "url", "json", "csv")
+_VALID_LANGS = ("vi", "en")
+_AUTH_MODES = ("shared", "random", "none")
+_EXPORT_FORMATS = ("ip:port:user:pass", "ipv6", "ipv6:port:user:pass", "url", "json")
+
+_MESSAGES: dict[str, dict[str, str]] = {
+    "vi": {
+        "cli_desc": "Trình quản lý IPv6 HTTP/SOCKS5 proxy dùng 3proxy.",
+        "help_lang": "Ngôn ngữ hiển thị CLI (vi hoặc en; mặc định theo IPV6PROXY_LANG hoặc 'vi').",
+        "cmd_status_help": "Xem trạng thái hệ thống, dịch vụ, subnet và proxy.",
+        "cmd_net_setup_help": "Phát hiện hoặc cấu hình mạng IPv6 và định tuyến.",
+        "cmd_net_apply_help": "Áp dụng sysctl và định tuyến IPv6 đã lưu (systemd).",
+        "cmd_net_clear_help": "Gỡ định tuyến IPv6 được quản lý (systemd).",
+        "cmd_create_help": "Tạo hàng loạt IPv6 proxy.",
+        "cmd_list_help": "Liệt kê danh sách proxy đang cấu hình.",
+        "cmd_export_help": "Xuất danh sách proxy theo định dạng cho client.",
+        "cmd_rotate_help": "Xoay địa chỉ IPv6 egress cho toàn bộ hoặc cổng chỉ định.",
+        "cmd_passwd_help": "Cập nhật thông tin xác thực hoặc chuyển chế độ không xác thực.",
+        "cmd_check_help": "Kiểm tra kết nối IPv6 egress thực tế của các proxy.",
+        "cmd_delete_help": "Xóa toàn bộ hoặc cổng proxy chỉ định.",
+        "cmd_ui_help": "Quản lý Web UI tùy chọn.",
+        "cmd_ui_enable_help": "Bật dịch vụ Web UI và cấu hình tài khoản admin.",
+        "cmd_ui_disable_help": "Tắt dịch vụ Web UI và đóng rule tường lửa UI.",
+        "cmd_ui_passwd_help": "Đổi mật khẩu admin Web UI.",
+        "cmd_ui_status_help": "Xem cấu hình và trạng thái dịch vụ Web UI.",
+        "cmd_ui_serve_help": "Chạy trực tiếp máy chủ HTTP/HTTPS Web UI.",
+        "cmd_update_help": "Tải, kiểm tra SHA-256 và áp dụng bản cập nhật.",
+        "cmd_uninstall_help": "Dừng dịch vụ, gỡ routing/firewall và gỡ cài đặt.",
+        "cmd_menu_help": "Mở menu tương tác.",
+        "status_iface": "Giao diện:    ",
+        "status_mode": "Chế độ route: ",
+        "status_bind_v4": "Bind IPv4:    ",
+        "status_pub_v4": "Public IPv4:  ",
+        "status_prim_v6": "Primary IPv6: ",
+        "status_gw_v6": "Gateway IPv6: ",
+        "status_subnet_cfg": "Subnet:       {cidr} (khả dụng={usable}, đã dùng={used}, còn={avail})",
+        "status_subnet_uncfg": "Subnet:       (chưa cấu hình)",
+        "status_proxies": "Proxy:        tổng={total} (http={http}, socks5={socks5})",
+        "status_ram": "RAM (MB):     tổng={total} khả dụng={avail} đã dùng={used}",
+        "status_disk": "Ổ đĩa (MB):   tổng={total} trống={free} đã dùng={used}",
+        "status_ui": "Web UI:       bật={enabled} bind={bind}:{port} tls={tls}",
+        "status_services": "Dịch vụ:",
+        "unconfigured": "(chưa cấu hình)",
+        "none_val": "(không có)",
+        "no_proxies": "Chưa có proxy nào được cấu hình.",
+        "ui_pw_prompt": "Mật khẩu admin Web UI (tối thiểu 10 ký tự): ",
+        "net_configured": (
+            "Đã cấu hình mạng (Network configured): iface={iface} mode={mode} "
+            "subnet={subnet} gateway={gw} public_ipv4={pub_v4} bind_ipv4={bind_v4}"
+        ),
+        "created_proxies": "Đã tạo {count} proxy (tổng: {total}).",
+        "warn_no_auth": "[CẢNH BÁO] Chế độ xác thực 'none' tạo proxy MỞ không cần mật khẩu — bất kỳ ai kết nối IP:Port đều dùng được.",
+        "exported_to": "Đã xuất danh sách proxy ra {path}",
+        "rotated_proxies": "Đã xoay IPv6 mới cho {count} proxy (tổng: {total}).",
+        "updated_creds": "Đã cập nhật xác thực cho {count} proxy.",
+        "checked_summary": "Đã kiểm tra {total} proxy: đạt={passed} lỗi={failed} độ_trễ_tb={avg}",
+        "deleted_proxies": "Đã xóa {count} proxy (còn lại: {remaining}).",
+        "ui_enabled": "Đã bật Web UI (Web UI enabled) tại {scheme}://{bind}:{port}",
+        "ui_disabled": "Đã tắt Web UI.",
+        "ui_pw_updated": "Đã cập nhật thông tin đăng nhập Web UI cho {user}.",
+        "ui_status_line": "Web UI: bật={enabled} bind={bind}:{port} tls={tls} auth={auth} service={state}",
+        "update_done": "Cập nhật hoàn tất từ {url}",
+        "update_http_warn": "[update][CẢNH BÁO] Đang bật --allow-insecure-http; tải bản cập nhật qua HTTP không mã hóa.",
+        "uninstall_confirm": "Xác nhận gỡ cài đặt hoàn toàn ipv6proxy? [y/N]: ",
+        "uninstall_cancelled": "Đã hủy gỡ cài đặt.",
+        "uninstall_done": "Đã gỡ cài đặt ipv6proxy (files={files}, ufw_rules={rules}, purged_config={purged}).",
+        "unknown_cmd": "Lệnh không hợp lệ: {cmd!r}",
+        "err_prefix": "Lỗi",
+        "menu_title": "        IPv6 Proxy Manager (ipv6proxy)    ",
+        "menu_1": " 1. Kiểm tra & Bật IPv6 / Trạng thái hệ thống",
+        "menu_2": " 2. Cấu hình IPv6 chính / Subnet / Gateway",
+        "menu_3": " 3. Tạo hàng loạt IPv6 Proxy",
+        "menu_4": " 4. Xem & Xuất danh sách Proxy",
+        "menu_5": " 5. Đổi User/Pass hoặc chế độ xác thực Proxy",
+        "menu_6": " 6. Xoay (Rotate) IPv6 mới",
+        "menu_7": " 7. Kiểm tra sống/chết & Exit IPv6",
+        "menu_8": " 8. Xóa Proxy",
+        "menu_9": " 9. Quản lý Web UI tùy chọn",
+        "menu_10": "10. Cập nhật công cụ",
+        "menu_11": "11. Gỡ cài đặt hoàn toàn",
+        "menu_12": "12. Chuyển ngôn ngữ -> English (EN)",
+        "menu_0": " 0. Thoát",
+        "menu_prompt_choice": "Chọn chức năng (0-12)",
+        "menu_exited": "Đã thoát.",
+        "menu_lang_switched": "Đã chuyển ngôn ngữ sang Tiếng Việt (VI).",
+        "menu_invalid_choice": "Lựa chọn không hợp lệ: {choice!r}",
+        "menu_subnet": "Subnet CIDR (Enter = tự động)",
+        "menu_gateway": "Gateway IPv6 (Enter = tự động)",
+        "menu_iface": "Network interface (Enter = tự động)",
+        "menu_mode": "Routing mode [local-route-ndppd/local-route/interface-addr] (Enter = mặc định)",
+        "menu_pub_v4": "Public IPv4 (Enter = tự động)",
+        "menu_bind_v4": "Bind IPv4 (Enter = tự động)",
+        "menu_prim_v6": "Primary IPv6 (Enter = tự động)",
+        "menu_net_saved": "Đã lưu cấu hình mạng: {iface} | {subnet} | mode={mode}",
+        "menu_count": "Số lượng proxy",
+        "menu_invalid_count": "Số lượng không hợp lệ: {raw!r}",
+        "menu_start_port": "Cổng bắt đầu",
+        "menu_invalid_port": "Cổng không hợp lệ: {raw!r}",
+        "menu_protocol": "Giao thức [http/socks5/both]",
+        "menu_auth_mode": "Xác thực [shared/random/none]",
+        "menu_invalid_auth_mode": "Chế độ xác thực không hợp lệ: {mode!r} (chọn shared, random, hoặc none)",
+        "menu_user_opt": "Username (Enter = ngẫu nhiên)",
+        "menu_pass_opt": "Password (Enter = ngẫu nhiên)",
+        "menu_replace": "Thay thế proxy hiện có? [y/N]",
+        "menu_export_header": "\n--- Danh sách xuất (ip:port:user:pass) ---",
+        "menu_export_hint": "Mẹo CLI: ipv6proxy export --format ipv6 | ipv6:port:user:pass | url | json",
+        "menu_ports_passwd": "Danh sách cổng (vd: 10000,10001 hoặc Enter = tất cả)",
+        "menu_passwd_mode": "Chế độ xác thực mới [shared/random/none]",
+        "menu_new_user": "Username mới (Enter = giữ nguyên)",
+        "menu_new_pass": "Password mới (Enter = giữ nguyên)",
+        "menu_creds_done": "Đã cập nhật thông tin đăng nhập cho {count} proxy.",
+        "menu_ports_rotate": "Danh sách cổng xoay IPv6 (Enter = tất cả)",
+        "menu_rotated_done": "Đã xoay IPv6 mới cho {count} proxy.",
+        "menu_ports_check": "Danh sách cổng kiểm tra (Enter = tất cả)",
+        "menu_check_done": "Kết quả kiểm tra: {passed}/{total} đạt (lỗi: {failed}).",
+        "menu_ports_delete": "Cổng cần xóa (vd: 10000,10001 hoặc 'all')",
+        "menu_delete_confirm_all": "Xác nhận xóa TẤT CẢ proxy? [y/N]",
+        "menu_delete_cancelled": "Đã hủy thao tác xóa.",
+        "menu_deleted_done": "Đã xóa {count} proxy (còn lại: {remaining}).",
+        "menu_ui_bar": "1. Bật Web UI  |  2. Tắt Web UI  |  3. Đổi mật khẩu Web UI  |  0. Quay lại",
+        "menu_ui_choice": "Chọn mục Web UI",
+        "menu_ui_bind": "Địa chỉ bind (127.0.0.1 hoặc 0.0.0.0)",
+        "menu_ui_port": "Cổng Web UI",
+        "menu_ui_user": "Tên đăng nhập admin",
+        "menu_ui_pw": "Mật khẩu admin (>= 10 ký tự)",
+        "menu_ui_pw_new": "Mật khẩu mới (>= 10 ký tự)",
+        "menu_ui_pw_empty": "Mật khẩu Web UI không được để trống",
+        "menu_ui_tls": "Bật HTTPS (TLS)? [Y/n]",
+        "menu_ui_enabled": "Đã bật Web UI tại {bind}:{port}.",
+        "menu_ui_disabled": "Đã tắt Web UI.",
+        "menu_ui_pw_done": "Đã cập nhật mật khẩu Web UI cho {user}.",
+        "menu_update_url": "Base URL (Enter = dùng cấu hình hiện tại)",
+        "menu_update_pin": "Expected manifest SHA-256 (Enter = bỏ qua)",
+        "menu_uninstall_confirm": "Gõ 'YES' để xác nhận gỡ cài đặt hoàn toàn",
+        "menu_uninstall_cancelled": "Đã hủy gỡ cài đặt.",
+        "menu_uninstall_keep": "Giữ lại cấu hình /etc/ipv6proxy? [y/N]",
+        "menu_uninstall_done": "Đã gỡ cài đặt hoàn toàn (removed_files={files}).",
+    },
+    "en": {
+        "cli_desc": "Production IPv6 HTTP/SOCKS5 proxy manager powered by 3proxy.",
+        "help_lang": "CLI display language (vi or en; defaults to IPV6PROXY_LANG or 'vi').",
+        "cmd_status_help": "Show system, service, subnet, and proxy status.",
+        "cmd_net_setup_help": "Detect or configure IPv6 network and routing.",
+        "cmd_net_apply_help": "Apply saved sysctl tuning and IPv6 routing (systemd).",
+        "cmd_net_clear_help": "Clear managed IPv6 routing (systemd).",
+        "cmd_create_help": "Create IPv6 proxies.",
+        "cmd_list_help": "List configured proxies.",
+        "cmd_export_help": "Export proxy list in client-ready format.",
+        "cmd_rotate_help": "Rotate IPv6 exit addresses for all or selected ports.",
+        "cmd_passwd_help": "Update proxy credentials or switch authentication mode.",
+        "cmd_check_help": "Verify live IPv6 exit connectivity for active proxies.",
+        "cmd_delete_help": "Delete all or selected proxies.",
+        "cmd_ui_help": "Manage optional Web UI.",
+        "cmd_ui_enable_help": "Enable Web UI service and configure admin credentials.",
+        "cmd_ui_disable_help": "Disable Web UI service and close public UI firewall rule.",
+        "cmd_ui_passwd_help": "Rotate Web UI admin credentials.",
+        "cmd_ui_status_help": "Show Web UI configuration and service status.",
+        "cmd_ui_serve_help": "Run the Web UI HTTP/HTTPS server.",
+        "cmd_update_help": "Download, verify, and apply release update.",
+        "cmd_uninstall_help": "Stop services, clear routing/firewall, and uninstall.",
+        "cmd_menu_help": "Launch interactive menu.",
+        "status_iface": "Interface:    ",
+        "status_mode": "Routing mode: ",
+        "status_bind_v4": "Bind IPv4:    ",
+        "status_pub_v4": "Public IPv4:  ",
+        "status_prim_v6": "Primary IPv6: ",
+        "status_gw_v6": "Gateway IPv6: ",
+        "status_subnet_cfg": "Subnet:       {cidr} (usable={usable}, used={used}, avail={avail})",
+        "status_subnet_uncfg": "Subnet:       (unconfigured)",
+        "status_proxies": "Proxies:      total={total} (http={http}, socks5={socks5})",
+        "status_ram": "RAM (MB):     total={total} avail={avail} used={used}",
+        "status_disk": "Disk (MB):    total={total} free={free} used={used}",
+        "status_ui": "Web UI:       enabled={enabled} bind={bind}:{port} tls={tls}",
+        "status_services": "Services:",
+        "unconfigured": "(unconfigured)",
+        "none_val": "(none)",
+        "no_proxies": "No proxies configured.",
+        "ui_pw_prompt": "Web UI admin password (min 10 chars): ",
+        "net_configured": (
+            "Network configured: iface={iface} mode={mode} "
+            "subnet={subnet} gateway={gw} public_ipv4={pub_v4} bind_ipv4={bind_v4}"
+        ),
+        "created_proxies": "Created {count} proxies (total: {total}).",
+        "warn_no_auth": "[WARN] 'none' auth mode creates OPEN proxies without credentials — anyone reaching IP:Port can use them.",
+        "exported_to": "Exported proxies to {path}",
+        "rotated_proxies": "Rotated {count} proxies (total: {total}).",
+        "updated_creds": "Updated credentials for {count} proxies.",
+        "checked_summary": "Checked {total} proxies: passed={passed} failed={failed} avg_latency_ms={avg}",
+        "deleted_proxies": "Deleted {count} proxies (remaining: {remaining}).",
+        "ui_enabled": "Web UI enabled on {scheme}://{bind}:{port}",
+        "ui_disabled": "Web UI disabled.",
+        "ui_pw_updated": "Updated Web UI credentials for {user}.",
+        "ui_status_line": "Web UI: enabled={enabled} bind={bind}:{port} tls={tls} auth_configured={auth} service={state}",
+        "update_done": "Update completed from {url}",
+        "update_http_warn": "[update][WARN] --allow-insecure-http is active; downloading over unencrypted HTTP.",
+        "uninstall_confirm": "Confirm complete uninstallation of ipv6proxy? [y/N]: ",
+        "uninstall_cancelled": "Uninstall cancelled.",
+        "uninstall_done": "Uninstalled ipv6proxy (removed_files={files}, removed_ufw_rules={rules}, purged_config={purged}).",
+        "unknown_cmd": "Unknown command: {cmd!r}",
+        "err_prefix": "Error",
+        "menu_title": "        IPv6 Proxy Manager (ipv6proxy)    ",
+        "menu_1": " 1. Check & Enable IPv6 / System Status",
+        "menu_2": " 2. Configure Primary IPv6 / Subnet / Gateway",
+        "menu_3": " 3. Create Batch IPv6 Proxies",
+        "menu_4": " 4. View & Export Proxy List",
+        "menu_5": " 5. Change Proxy Credentials / Auth Mode",
+        "menu_6": " 6. Rotate IPv6 Exit Addresses",
+        "menu_7": " 7. Check Proxy Liveness & IPv6 Exit",
+        "menu_8": " 8. Delete Proxies",
+        "menu_9": " 9. Manage Optional Web UI",
+        "menu_10": "10. Update ipv6proxy",
+        "menu_11": "11. Uninstall Completely",
+        "menu_12": "12. Switch language -> Tiếng Việt (VI)",
+        "menu_0": " 0. Exit",
+        "menu_prompt_choice": "Select option (0-12)",
+        "menu_exited": "Exited.",
+        "menu_lang_switched": "Language switched to English (EN).",
+        "menu_invalid_choice": "Invalid choice: {choice!r}",
+        "menu_subnet": "Subnet CIDR (Enter = auto)",
+        "menu_gateway": "Gateway IPv6 (Enter = auto)",
+        "menu_iface": "Network interface (Enter = auto)",
+        "menu_mode": "Routing mode [local-route-ndppd/local-route/interface-addr] (Enter = default)",
+        "menu_pub_v4": "Public IPv4 (Enter = auto)",
+        "menu_bind_v4": "Bind IPv4 (Enter = auto)",
+        "menu_prim_v6": "Primary IPv6 (Enter = auto)",
+        "menu_net_saved": "Saved network config: {iface} | {subnet} | mode={mode}",
+        "menu_count": "Number of proxies",
+        "menu_invalid_count": "Invalid proxy count: {raw!r}",
+        "menu_start_port": "Starting port",
+        "menu_invalid_port": "Invalid port: {raw!r}",
+        "menu_protocol": "Protocol [http/socks5/both]",
+        "menu_auth_mode": "Auth mode [shared/random/none]",
+        "menu_invalid_auth_mode": "Invalid auth mode: {mode!r} (choose shared, random, or none)",
+        "menu_user_opt": "Username (Enter = random)",
+        "menu_pass_opt": "Password (Enter = random)",
+        "menu_replace": "Replace existing proxies? [y/N]",
+        "menu_export_header": "\n--- Exported List (ip:port:user:pass) ---",
+        "menu_export_hint": "CLI tip: ipv6proxy export --format ipv6 | ipv6:port:user:pass | url | json",
+        "menu_ports_passwd": "Port list (e.g. 10000,10001 or Enter = all)",
+        "menu_passwd_mode": "New auth mode [shared/random/none]",
+        "menu_new_user": "New username (Enter = keep current)",
+        "menu_new_pass": "New password (Enter = keep current)",
+        "menu_creds_done": "Updated credentials for {count} proxies.",
+        "menu_ports_rotate": "Ports to rotate IPv6 (Enter = all)",
+        "menu_rotated_done": "Rotated IPv6 for {count} proxies.",
+        "menu_ports_check": "Ports to check (Enter = all)",
+        "menu_check_done": "Check result: {passed}/{total} passed (failed: {failed}).",
+        "menu_ports_delete": "Ports to delete (e.g. 10000,10001 or 'all')",
+        "menu_delete_confirm_all": "Confirm deleting ALL proxies? [y/N]",
+        "menu_delete_cancelled": "Delete cancelled.",
+        "menu_deleted_done": "Deleted {count} proxies (remaining: {remaining}).",
+        "menu_ui_bar": "1. Enable Web UI  |  2. Disable Web UI  |  3. Change Web UI Password  |  0. Back",
+        "menu_ui_choice": "Select Web UI action",
+        "menu_ui_bind": "Bind address (127.0.0.1 or 0.0.0.0)",
+        "menu_ui_port": "Web UI port",
+        "menu_ui_user": "Admin username",
+        "menu_ui_pw": "Admin password (>= 10 chars)",
+        "menu_ui_pw_new": "New password (>= 10 chars)",
+        "menu_ui_pw_empty": "Web UI password cannot be empty",
+        "menu_ui_tls": "Enable HTTPS (TLS)? [Y/n]",
+        "menu_ui_enabled": "Web UI enabled on {bind}:{port}.",
+        "menu_ui_disabled": "Web UI disabled.",
+        "menu_ui_pw_done": "Updated Web UI password for {user}.",
+        "menu_update_url": "Base URL (Enter = use saved config)",
+        "menu_update_pin": "Expected manifest SHA-256 (Enter = skip)",
+        "menu_uninstall_confirm": "Type 'YES' to confirm complete uninstallation",
+        "menu_uninstall_cancelled": "Uninstall cancelled.",
+        "menu_uninstall_keep": "Keep /etc/ipv6proxy config files? [y/N]",
+        "menu_uninstall_done": "Uninstalled completely (removed_files={files}).",
+    },
+}
+
+
+def _normalize_lang(value: str | None) -> str:
+    if not value:
+        return "vi"
+    cleaned = value.strip().lower()
+    return cleaned if cleaned in _VALID_LANGS else "vi"
+
+
+def _resolve_default_lang() -> str:
+    return _normalize_lang(os.environ.get("IPV6PROXY_LANG"))
+
+
+def _peek_lang_from_argv(argv: Sequence[str]) -> str:
+    lang = _resolve_default_lang()
+    it = iter(argv)
+    for token in it:
+        if token == "--lang":
+            nxt = next(it, None)
+            if nxt is not None and nxt.strip().lower() in _VALID_LANGS:
+                lang = nxt.strip().lower()
+        elif token.startswith("--lang="):
+            val = token.split("=", 1)[1].strip().lower()
+            if val in _VALID_LANGS:
+                lang = val
+    return lang
+
+
+def _t(lang: str, key: str, **kwargs: Any) -> str:
+    catalog = _MESSAGES.get(_normalize_lang(lang), _MESSAGES["vi"])
+    template = catalog[key]
+    return template.format(**kwargs) if kwargs else template
 
 
 class _MenuEOF(Exception):
@@ -111,26 +412,45 @@ def _build_default_manager() -> ProxyManager:
     return ProxyManager(runner, store, ui_auth)
 
 
-def build_parser() -> argparse.ArgumentParser:
-    """Build the top-level CLI argument parser with all non-interactive subcommands."""
+def build_parser(lang: str | None = None) -> argparse.ArgumentParser:
+    """Build the top-level CLI argument parser with all subcommands."""
+    resolved_lang = _resolve_default_lang() if lang is None else _normalize_lang(lang)
+
+    lang_parent = argparse.ArgumentParser(add_help=False)
+    lang_parent.add_argument(
+        "--lang",
+        choices=_VALID_LANGS,
+        default=argparse.SUPPRESS,
+        help=argparse.SUPPRESS,
+    )
+
     parser = argparse.ArgumentParser(
         prog="ipv6proxy",
-        description="Production IPv6 HTTP/SOCKS5 proxy manager powered by 3proxy.",
+        description=_t(resolved_lang, "cli_desc"),
     )
     parser.add_argument(
         "--version",
         action="version",
         version=f"%(prog)s {__version__}",
     )
+    parser.add_argument(
+        "--lang",
+        choices=_VALID_LANGS,
+        default=resolved_lang,
+        help=_t(resolved_lang, "help_lang"),
+    )
 
     subparsers = parser.add_subparsers(dest="command")
 
+    # menu
+    subparsers.add_parser("menu", parents=[lang_parent], help=_t(resolved_lang, "cmd_menu_help"))
+
     # status
-    p_status = subparsers.add_parser("status", help="Show system, service, subnet, and proxy status.")
+    p_status = subparsers.add_parser("status", parents=[lang_parent], help=_t(resolved_lang, "cmd_status_help"))
     p_status.add_argument("--json", action="store_true", help="Output JSON.")
 
     # net-setup
-    p_net_setup = subparsers.add_parser("net-setup", help="Detect or configure IPv6 network and routing.")
+    p_net_setup = subparsers.add_parser("net-setup", parents=[lang_parent], help=_t(resolved_lang, "cmd_net_setup_help"))
     p_net_setup.add_argument("--subnet", dest="subnet_cidr", default=None, help="IPv6 subnet CIDR (e.g. 2001:db8:1::/64).")
     p_net_setup.add_argument("--gateway", dest="gateway_ipv6", default=None, help="IPv6 default gateway.")
     p_net_setup.add_argument("--iface", dest="interface", default=None, help="Network interface name.")
@@ -148,11 +468,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_net_setup.add_argument("--json", action="store_true", help="Output JSON.")
 
     # net-apply / net-clear
-    subparsers.add_parser("net-apply", help="Apply saved sysctl tuning and IPv6 routing (systemd).")
-    subparsers.add_parser("net-clear", help="Clear managed IPv6 routing (systemd).")
+    subparsers.add_parser("net-apply", parents=[lang_parent], help=_t(resolved_lang, "cmd_net_apply_help"))
+    subparsers.add_parser("net-clear", parents=[lang_parent], help=_t(resolved_lang, "cmd_net_clear_help"))
 
     # create
-    p_create = subparsers.add_parser("create", help="Create authenticated IPv6 proxies.")
+    p_create = subparsers.add_parser("create", parents=[lang_parent], help=_t(resolved_lang, "cmd_create_help"))
     p_create.add_argument("--count", type=int, required=True, help="Number of proxies to create.")
     p_create.add_argument("--start-port", type=int, default=10000, help="First candidate TCP port (default: 10000).")
     p_create.add_argument(
@@ -163,9 +483,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_create.add_argument(
         "--auth-mode",
-        choices=("shared", "random"),
+        choices=_AUTH_MODES,
         default="shared",
-        help="Credential mode (default: shared).",
+        help="Credential mode: shared, random, or none (default: shared).",
     )
     p_create.add_argument("--user", dest="user", default=None, help="Shared proxy username.")
     p_create.add_argument("--pass", dest="password", default=None, help="Shared proxy password.")
@@ -175,7 +495,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_create.add_argument("--json", action="store_true", help="Output JSON.")
 
     # list
-    p_list = subparsers.add_parser("list", help="List configured proxies.")
+    p_list = subparsers.add_parser("list", parents=[lang_parent], help=_t(resolved_lang, "cmd_list_help"))
     p_list.add_argument(
         "--protocol",
         choices=sorted(VALID_PROXY_PROTOCOLS),
@@ -185,7 +505,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_list.add_argument("--json", action="store_true", help="Output JSON.")
 
     # export
-    p_export = subparsers.add_parser("export", help="Export proxy list in client-ready format.")
+    p_export = subparsers.add_parser("export", parents=[lang_parent], help=_t(resolved_lang, "cmd_export_help"))
     p_export.add_argument("--output", default=None, help="Write exported proxies to FILE.")
     p_export.add_argument(
         "--protocol",
@@ -202,14 +522,25 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     # rotate
-    p_rotate = subparsers.add_parser("rotate", help="Rotate IPv6 exit addresses for all or selected ports.")
+    p_rotate = subparsers.add_parser("rotate", parents=[lang_parent], help=_t(resolved_lang, "cmd_rotate_help"))
     rot_group = p_rotate.add_mutually_exclusive_group(required=True)
     rot_group.add_argument("--all", action="store_true", help="Rotate all existing proxies.")
     rot_group.add_argument("--ports", default=None, help="Comma-separated proxy ports to rotate.")
     p_rotate.add_argument("--json", action="store_true", help="Output JSON.")
 
     # passwd
-    p_passwd = subparsers.add_parser("passwd", help="Update proxy credentials.")
+    p_passwd = subparsers.add_parser("passwd", parents=[lang_parent], help=_t(resolved_lang, "cmd_passwd_help"))
+    p_passwd.add_argument(
+        "--auth-mode",
+        choices=_AUTH_MODES,
+        default=None,
+        help="Switch authentication mode (shared, random, or none).",
+    )
+    p_passwd.add_argument(
+        "--no-auth",
+        action="store_true",
+        help="Disable authentication on selected proxies (equivalent to --auth-mode none).",
+    )
     p_passwd.add_argument("--random", action="store_true", help="Generate unique random credentials per proxy.")
     p_passwd.add_argument("--user", dest="user", default=None, help="New username.")
     p_passwd.add_argument("--pass", dest="password", default=None, help="New password.")
@@ -218,7 +549,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_passwd.add_argument("--json", action="store_true", help="Output JSON.")
 
     # check
-    p_check = subparsers.add_parser("check", help="Verify live IPv6 exit connectivity for active proxies.")
+    p_check = subparsers.add_parser("check", parents=[lang_parent], help=_t(resolved_lang, "cmd_check_help"))
     p_check.add_argument("--ports", default=None, help="Comma-separated proxy ports to check.")
     p_check.add_argument("--workers", type=int, default=25, help="Concurrent worker count (default: 25).")
     p_check.add_argument("--timeout", type=float, default=8.0, help="Per-proxy check timeout in seconds (default: 8.0).")
@@ -226,7 +557,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_check.add_argument("--json", action="store_true", help="Output JSON.")
 
     # delete
-    p_delete = subparsers.add_parser("delete", help="Delete all or selected proxies.")
+    p_delete = subparsers.add_parser("delete", parents=[lang_parent], help=_t(resolved_lang, "cmd_delete_help"))
     del_group = p_delete.add_mutually_exclusive_group(required=True)
     del_group.add_argument("--all", action="store_true", help="Delete all proxies.")
     del_group.add_argument("--ports", default=None, help="Comma-separated proxy ports to delete.")
@@ -234,10 +565,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_delete.add_argument("--json", action="store_true", help="Output JSON.")
 
     # ui
-    p_ui = subparsers.add_parser("ui", help="Manage optional Web UI.")
+    p_ui = subparsers.add_parser("ui", parents=[lang_parent], help=_t(resolved_lang, "cmd_ui_help"))
     ui_sub = p_ui.add_subparsers(dest="ui_command")
 
-    p_ui_enable = ui_sub.add_parser("enable", help="Enable Web UI service and configure admin credentials.")
+    p_ui_enable = ui_sub.add_parser("enable", parents=[lang_parent], help=_t(resolved_lang, "cmd_ui_enable_help"))
     p_ui_enable.add_argument("--bind", default="127.0.0.1", help="Bind IP (e.g. 127.0.0.1 or 0.0.0.0).")
     p_ui_enable.add_argument("--port", type=int, default=8443, help="TCP port for Web UI (default: 8443).")
     p_ui_enable.add_argument("--user", default="admin", help="Admin username (default: admin).")
@@ -246,25 +577,25 @@ def build_parser() -> argparse.ArgumentParser:
     p_ui_enable.add_argument("--force-ssh-port", type=int, default=None, help="Fallback SSH port if SSH detection fails.")
     p_ui_enable.add_argument("--json", action="store_true", help="Output JSON.")
 
-    p_ui_disable = ui_sub.add_parser("disable", help="Disable Web UI service and close public UI firewall rule.")
+    p_ui_disable = ui_sub.add_parser("disable", parents=[lang_parent], help=_t(resolved_lang, "cmd_ui_disable_help"))
     p_ui_disable.add_argument("--force-ssh-port", type=int, default=None, help="Fallback SSH port if SSH detection fails.")
     p_ui_disable.add_argument("--json", action="store_true", help="Output JSON.")
 
-    p_ui_passwd = ui_sub.add_parser("passwd", help="Rotate Web UI admin credentials.")
+    p_ui_passwd = ui_sub.add_parser("passwd", parents=[lang_parent], help=_t(resolved_lang, "cmd_ui_passwd_help"))
     p_ui_passwd.add_argument("--user", default="admin", help="Admin username (default: admin).")
     p_ui_passwd.add_argument("--pass-env", dest="pass_env", default=None, help="Env var holding admin password.")
     p_ui_passwd.add_argument("--json", action="store_true", help="Output JSON.")
 
-    p_ui_status = ui_sub.add_parser("status", help="Show Web UI configuration and service status.")
+    p_ui_status = ui_sub.add_parser("status", parents=[lang_parent], help=_t(resolved_lang, "cmd_ui_status_help"))
     p_ui_status.add_argument("--json", action="store_true", help="Output JSON.")
 
-    p_ui_serve = ui_sub.add_parser("serve", help="Run the Web UI HTTP/HTTPS server.")
+    p_ui_serve = ui_sub.add_parser("serve", parents=[lang_parent], help=_t(resolved_lang, "cmd_ui_serve_help"))
     p_ui_serve.add_argument("--host", default=None, help="Override configured bind address.")
     p_ui_serve.add_argument("--port", type=int, default=None, help="Override configured port.")
     p_ui_serve.add_argument("--no-tls", action="store_true", help="Disable TLS regardless of config.")
 
     # update
-    p_update = subparsers.add_parser("update", help="Download, verify, and apply release update.")
+    p_update = subparsers.add_parser("update", parents=[lang_parent], help=_t(resolved_lang, "cmd_update_help"))
     p_update.add_argument("--base-url", default=None, help="Release base URL (overrides saved script_base_url).")
     p_update.add_argument("--token-env", default=None, help="Env var holding optional Bearer download token.")
     p_update.add_argument("--allow-insecure-http", action="store_true", help="Allow plain http:// release URL.")
@@ -275,7 +606,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     # uninstall
-    p_uninstall = subparsers.add_parser("uninstall", help="Stop services, clear routing/firewall, and uninstall.")
+    p_uninstall = subparsers.add_parser("uninstall", parents=[lang_parent], help=_t(resolved_lang, "cmd_uninstall_help"))
     p_uninstall.add_argument("--yes", action="store_true", help="Confirm uninstallation without prompting.")
     p_uninstall.add_argument("--keep-config", action="store_true", help="Preserve /etc/ipv6proxy JSON config/state.")
     p_uninstall.add_argument("--json", action="store_true", help="Output JSON.")
@@ -283,36 +614,66 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _format_status(status: dict[str, Any]) -> str:
+def _format_status(status: dict[str, Any], *, lang: str = "vi") -> str:
     ram = status.get("ram", {})
     disk = status.get("disk", {})
     subnet = status.get("subnet", {})
     proxies = status.get("proxies", {})
     cfg = status.get("config", {})
     services = status.get("services", {})
+    uncfg = _t(lang, "unconfigured")
+    none_val = _t(lang, "none_val")
 
     lines = [
         "=== ipv6proxy Status ===",
-        f"Interface:    {cfg.get('interface') or '(unconfigured)'}",
-        f"Routing mode: {cfg.get('routing_mode', '')}",
-        f"Bind IPv4:    {cfg.get('bind_ipv4', '')}",
-        f"Public IPv4:  {cfg.get('public_ipv4') or '(none)'}",
-        f"Primary IPv6: {cfg.get('primary_ipv6') or '(none)'}",
-        f"Gateway IPv6: {cfg.get('gateway_ipv6') or '(none)'}",
+        f"{_t(lang, 'status_iface')}{cfg.get('interface') or uncfg}",
+        f"{_t(lang, 'status_mode')}{cfg.get('routing_mode', '')}",
+        f"{_t(lang, 'status_bind_v4')}{cfg.get('bind_ipv4', '')}",
+        f"{_t(lang, 'status_pub_v4')}{cfg.get('public_ipv4') or none_val}",
+        f"{_t(lang, 'status_prim_v6')}{cfg.get('primary_ipv6') or none_val}",
+        f"{_t(lang, 'status_gw_v6')}{cfg.get('gateway_ipv6') or none_val}",
         (
-            f"Subnet:       {subnet.get('cidr')} "
-            f"(usable={subnet.get('total_usable')}, used={subnet.get('used')}, avail={subnet.get('available')})"
+            _t(
+                lang,
+                "status_subnet_cfg",
+                cidr=subnet.get("cidr"),
+                usable=subnet.get("total_usable"),
+                used=subnet.get("used"),
+                avail=subnet.get("available"),
+            )
             if subnet.get("configured")
-            else "Subnet:       (unconfigured)"
+            else _t(lang, "status_subnet_uncfg")
         ),
-        f"Proxies:      total={proxies.get('total', 0)} (http={proxies.get('http', 0)}, socks5={proxies.get('socks5', 0)})",
-        f"RAM (MB):     total={ram.get('total_mb')} avail={ram.get('available_mb')} used={ram.get('used_mb')}",
-        f"Disk (MB):    total={disk.get('total_mb')} free={disk.get('free_mb')} used={disk.get('used_mb')}",
-        (
-            f"Web UI:       enabled={cfg.get('ui_enabled')} "
-            f"bind={cfg.get('ui_bind')}:{cfg.get('ui_port')} tls={cfg.get('ui_tls')}"
+        _t(
+            lang,
+            "status_proxies",
+            total=proxies.get("total", 0),
+            http=proxies.get("http", 0),
+            socks5=proxies.get("socks5", 0),
         ),
-        "Services:",
+        _t(
+            lang,
+            "status_ram",
+            total=ram.get("total_mb"),
+            avail=ram.get("available_mb"),
+            used=ram.get("used_mb"),
+        ),
+        _t(
+            lang,
+            "status_disk",
+            total=disk.get("total_mb"),
+            free=disk.get("free_mb"),
+            used=disk.get("used_mb"),
+        ),
+        _t(
+            lang,
+            "status_ui",
+            enabled=cfg.get("ui_enabled"),
+            bind=cfg.get("ui_bind"),
+            port=cfg.get("ui_port"),
+            tls=cfg.get("ui_tls"),
+        ),
+        _t(lang, "status_services"),
     ]
     for unit, info in services.items():
         rss = f" rss={info['rss_mb']}MB" if info.get("rss_mb") is not None else ""
@@ -320,13 +681,14 @@ def _format_status(status: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def _format_proxy_table(proxies: list[Any], host: str) -> str:
+def _format_proxy_table(proxies: list[Any], host: str, *, lang: str = "vi") -> str:
     if not proxies:
-        return "No proxies configured."
+        return _t(lang, "no_proxies")
     lines = [f"{'PORT':<7} {'PROTO':<7} {'USERNAME':<16} {'IPV6':<40} {'HOST'}"]
     for entry in proxies:
+        uname = entry.username if getattr(entry, "username", "") else "(no-auth)"
         lines.append(
-            f"{entry.port:<7} {entry.protocol:<7} {entry.username:<16} {entry.ipv6:<40} {host}"
+            f"{entry.port:<7} {entry.protocol:<7} {uname:<16} {entry.ipv6:<40} {host}"
         )
     return "\n".join(lines)
 
@@ -350,6 +712,7 @@ def _run_update(
     secrets_list: list[str],
     stdout: TextIO,
     stderr: TextIO,
+    lang: str = "vi",
 ) -> None:
     config = manager.store.load_config()
     resolved_url = (
@@ -371,10 +734,7 @@ def _run_update(
             raise ProxyServiceError(
                 f"Insecure http:// URL rejected ({resolved_url!r}). Use https:// or pass --allow-insecure-http"
             )
-        _write_line(
-            stderr,
-            "[update][WARN] --allow-insecure-http is active; downloading over unencrypted HTTP.",
-        )
+        _write_line(stderr, _t(lang, "update_http_warn"))
     elif not lower_url.startswith("https://"):
         raise ProxyServiceError(
             f"Unsupported URL scheme in {resolved_url!r}; only https:// (or http:// with --allow-insecure-http) is allowed"
@@ -487,20 +847,20 @@ def _run_update(
         if result.stdout.strip():
             _write_line(stdout, result.stdout.rstrip())
         else:
-            _write_line(stdout, f"Update completed from {resolved_url}")
+            _write_line(stdout, _t(lang, "update_done", url=resolved_url))
 
 
-def _handle_status(args: argparse.Namespace, manager: ProxyManager, stdout: TextIO) -> int:
+def _handle_status(args: argparse.Namespace, manager: ProxyManager, stdout: TextIO, *, lang: str) -> int:
     status = manager.get_status()
     if args.json:
         stdout.write(_dump_json(status))
         stdout.flush()
     else:
-        _write_line(stdout, _format_status(status))
+        _write_line(stdout, _format_status(status, lang=lang))
     return 0
 
 
-def _handle_net_setup(args: argparse.Namespace, manager: ProxyManager, stdout: TextIO) -> int:
+def _handle_net_setup(args: argparse.Namespace, manager: ProxyManager, stdout: TextIO, *, lang: str) -> int:
     cfg = manager.setup_network(
         subnet_cidr=args.subnet_cidr,
         gateway_ipv6=args.gateway_ipv6,
@@ -516,12 +876,18 @@ def _handle_net_setup(args: argparse.Namespace, manager: ProxyManager, stdout: T
         stdout.write(_dump_json(cfg.to_dict()))
         stdout.flush()
     else:
+        none_val = _t(lang, "none_val")
         _write_line(
             stdout,
-            (
-                f"Network configured: iface={cfg.interface} mode={cfg.routing_mode} "
-                f"subnet={cfg.subnet_cidr} gateway={cfg.gateway_ipv6 or '(none)'} "
-                f"public_ipv4={cfg.public_ipv4 or '(none)'} bind_ipv4={cfg.bind_ipv4}"
+            _t(
+                lang,
+                "net_configured",
+                iface=cfg.interface,
+                mode=cfg.routing_mode,
+                subnet=cfg.subnet_cidr,
+                gw=cfg.gateway_ipv6 or none_val,
+                pub_v4=cfg.public_ipv4 or none_val,
+                bind_v4=cfg.bind_ipv4,
             ),
         )
     return 0
@@ -532,6 +898,8 @@ def _handle_create(
     manager: ProxyManager,
     secrets_list: list[str],
     stdout: TextIO,
+    *,
+    lang: str,
 ) -> int:
     if args.password is not None and args.pass_env is not None:
         raise ProxyServiceError("Cannot specify both --pass and --pass-env")
@@ -544,8 +912,10 @@ def _handle_create(
         if shared_pass:
             secrets_list.append(shared_pass)
 
-    if args.auth_mode == "random" and (args.user is not None or shared_pass is not None):
-        raise ProxyServiceError("--user, --pass, and --pass-env cannot be used with --auth-mode random")
+    if args.auth_mode in ("random", "none") and (args.user is not None or shared_pass is not None):
+        raise ProxyServiceError(
+            f"--user, --pass, and --pass-env cannot be used with --auth-mode {args.auth_mode}"
+        )
 
     res = manager.create_proxies(
         count=args.count,
@@ -561,45 +931,53 @@ def _handle_create(
         stdout.write(_dump_json(res))
         stdout.flush()
     else:
-        _write_line(stdout, f"Created {len(res['created'])} proxies (total: {res['total']}).")
+        _write_line(
+            stdout,
+            _t(lang, "created_proxies", count=len(res["created"]), total=res["total"]),
+        )
+        if args.auth_mode == "none":
+            _write_line(stdout, _t(lang, "warn_no_auth"))
         for warn in res.get("warnings", []):
             _write_line(stdout, f"[WARN] {warn}")
     return 0
 
 
-def _handle_list(args: argparse.Namespace, manager: ProxyManager, stdout: TextIO) -> int:
+def _handle_list(args: argparse.Namespace, manager: ProxyManager, stdout: TextIO, *, lang: str) -> int:
     proxies = manager.list_proxies(protocol_filter=args.protocol)
     if args.json:
         stdout.write(_dump_json([entry.to_dict() for entry in proxies]))
         stdout.flush()
     else:
         host = _display_host_from_manager(manager)
-        _write_line(stdout, _format_proxy_table(proxies, host))
+        _write_line(stdout, _format_proxy_table(proxies, host, lang=lang))
     return 0
 
 
-def _handle_export(args: argparse.Namespace, manager: ProxyManager, stdout: TextIO) -> int:
+def _handle_export(args: argparse.Namespace, manager: ProxyManager, stdout: TextIO, *, lang: str) -> int:
     exported = manager.export_proxies(fmt=args.fmt, protocol_filter=args.protocol)
     if args.output:
         out_path = Path(args.output)
         out_path.parent.mkdir(parents=True, exist_ok=True)
         with out_path.open("w", encoding="utf-8", newline="\n") as fh:
             fh.write(exported)
-        _write_line(stdout, f"Exported proxies to {out_path}")
+        _write_line(stdout, _t(lang, "exported_to", path=out_path))
     else:
         stdout.write(exported)
         stdout.flush()
     return 0
 
 
-def _handle_rotate(args: argparse.Namespace, manager: ProxyManager, stdout: TextIO) -> int:
+def _handle_rotate(args: argparse.Namespace, manager: ProxyManager, stdout: TextIO, *, lang: str) -> int:
     ports = None if args.all else _parse_ports_csv(args.ports)
     res = manager.rotate_proxies(ports=ports)
     if args.json:
         stdout.write(_dump_json(res))
         stdout.flush()
     else:
-        _write_line(stdout, f"Rotated {len(res['rotated'])} proxies (total: {res['total']}).")
+        _write_line(
+            stdout,
+            _t(lang, "rotated_proxies", count=len(res["rotated"]), total=res["total"]),
+        )
     return 0
 
 
@@ -608,41 +986,70 @@ def _handle_passwd(
     manager: ProxyManager,
     secrets_list: list[str],
     stdout: TextIO,
+    *,
+    lang: str,
 ) -> int:
-    if args.random and (args.user is not None or args.password is not None or args.pass_env is not None):
-        raise ProxyServiceError("--random cannot be combined with --user, --pass, or --pass-env")
+    effective_auth_mode: str | None = args.auth_mode
+    if args.no_auth:
+        if effective_auth_mode is not None and effective_auth_mode != "none":
+            raise ProxyServiceError("--no-auth cannot be combined with --auth-mode other than 'none'")
+        effective_auth_mode = "none"
+
+    if args.random:
+        if effective_auth_mode is not None and effective_auth_mode != "random":
+            raise ProxyServiceError(f"--random cannot be combined with --auth-mode {effective_auth_mode}")
+        effective_auth_mode = "random"
+
     if args.password is not None and args.pass_env is not None:
         raise ProxyServiceError("Cannot specify both --pass and --pass-env")
 
-    ports = _parse_ports_csv(args.ports) if args.ports is not None else None
-    if args.random:
-        res = manager.update_credentials(ports=ports, random_per_proxy=True)
+    password: str | None
+    if args.pass_env is not None:
+        password = _resolve_env_secret(args.pass_env, "proxy password", secrets_list)
     else:
-        password: str | None
-        if args.pass_env is not None:
-            password = _resolve_env_secret(args.pass_env, "proxy password", secrets_list)
-        else:
-            password = args.password
-            if password:
-                secrets_list.append(password)
-        if args.user is None and password is None:
-            raise ProxyServiceError("Provide --random or --user / --pass / --pass-env")
-        res = manager.update_credentials(
-            username=args.user,
-            password=password,
-            ports=ports,
-            random_per_proxy=False,
+        password = args.password
+        if password:
+            secrets_list.append(password)
+
+    if effective_auth_mode in ("random", "none") and (args.user is not None or password is not None):
+        raise ProxyServiceError(
+            f"--user, --pass, and --pass-env cannot be used with auth mode {effective_auth_mode!r}"
         )
+
+    ports = _parse_ports_csv(args.ports) if args.ports is not None else None
+    if effective_auth_mode == "random":
+        if args.auth_mode == "random":
+            res = manager.update_credentials(ports=ports, random_per_proxy=True, auth_mode="random")
+        else:
+            res = manager.update_credentials(ports=ports, random_per_proxy=True)
+    elif effective_auth_mode == "none":
+        res = manager.update_credentials(ports=ports, auth_mode="none")
+    else:
+        if args.user is None and password is None:
+            raise ProxyServiceError(
+                "Provide --random, --no-auth / --auth-mode none, or --user / --pass / --pass-env"
+            )
+        kwargs: dict[str, Any] = {
+            "username": args.user,
+            "password": password,
+            "ports": ports,
+            "random_per_proxy": False,
+        }
+        if effective_auth_mode == "shared":
+            kwargs["auth_mode"] = "shared"
+        res = manager.update_credentials(**kwargs)
 
     if args.json:
         stdout.write(_dump_json(res))
         stdout.flush()
     else:
-        _write_line(stdout, f"Updated credentials for {len(res['updated'])} proxies.")
+        _write_line(stdout, _t(lang, "updated_creds", count=len(res["updated"])))
+        if effective_auth_mode == "none":
+            _write_line(stdout, _t(lang, "warn_no_auth"))
     return 0
 
 
-def _handle_check(args: argparse.Namespace, manager: ProxyManager, stdout: TextIO) -> int:
+def _handle_check(args: argparse.Namespace, manager: ProxyManager, stdout: TextIO, *, lang: str) -> int:
     ports = _parse_ports_csv(args.ports) if args.ports is not None else None
     summary = manager.check_proxies(
         ports=ports,
@@ -655,10 +1062,13 @@ def _handle_check(args: argparse.Namespace, manager: ProxyManager, stdout: TextI
     else:
         _write_line(
             stdout,
-            (
-                f"Checked {summary['total']} proxies: "
-                f"passed={summary['passed']} failed={summary['failed']} "
-                f"avg_latency_ms={summary['avg_latency_ms']}"
+            _t(
+                lang,
+                "checked_summary",
+                total=summary["total"],
+                passed=summary["passed"],
+                failed=summary["failed"],
+                avg=summary["avg_latency_ms"],
             ),
         )
         for item in summary.get("results", []):
@@ -674,14 +1084,17 @@ def _handle_check(args: argparse.Namespace, manager: ProxyManager, stdout: TextI
     return 0
 
 
-def _handle_delete(args: argparse.Namespace, manager: ProxyManager, stdout: TextIO) -> int:
+def _handle_delete(args: argparse.Namespace, manager: ProxyManager, stdout: TextIO, *, lang: str) -> int:
     ports = None if args.all else _parse_ports_csv(args.ports)
     res = manager.delete_proxies(ports=ports, force_ssh_port=args.force_ssh_port)
     if args.json:
         stdout.write(_dump_json(res))
         stdout.flush()
     else:
-        _write_line(stdout, f"Deleted {len(res['deleted'])} proxies (remaining: {res['remaining']}).")
+        _write_line(
+            stdout,
+            _t(lang, "deleted_proxies", count=len(res["deleted"]), remaining=res["remaining"]),
+        )
     return 0
 
 
@@ -692,6 +1105,8 @@ def _handle_ui(
     secrets_list: list[str],
     stdin: TextIO | None,
     stdout: TextIO,
+    *,
+    lang: str,
 ) -> int:
     ui_cmd = getattr(args, "ui_command", None)
     if not ui_cmd:
@@ -702,7 +1117,12 @@ def _handle_ui(
         if args.pass_env is not None:
             password = _resolve_env_secret(args.pass_env, "Web UI admin password", secrets_list)
         else:
-            password = _read_ui_password(stdin, stdout, secrets_list)
+            password = _read_ui_password(
+                stdin,
+                stdout,
+                secrets_list,
+                prompt=_t(lang, "ui_pw_prompt"),
+            )
         res = manager.enable_ui(
             bind=args.bind,
             port=args.port,
@@ -716,7 +1136,10 @@ def _handle_ui(
             stdout.flush()
         else:
             scheme = "https" if res["ui_tls"] else "http"
-            _write_line(stdout, f"Web UI enabled on {scheme}://{res['ui_bind']}:{res['ui_port']}")
+            _write_line(
+                stdout,
+                _t(lang, "ui_enabled", scheme=scheme, bind=res["ui_bind"], port=res["ui_port"]),
+            )
         return 0
 
     if ui_cmd == "disable":
@@ -725,20 +1148,25 @@ def _handle_ui(
             stdout.write(_dump_json(res))
             stdout.flush()
         else:
-            _write_line(stdout, "Web UI disabled.")
+            _write_line(stdout, _t(lang, "ui_disabled"))
         return 0
 
     if ui_cmd == "passwd":
         if args.pass_env is not None:
             password = _resolve_env_secret(args.pass_env, "Web UI admin password", secrets_list)
         else:
-            password = _read_ui_password(stdin, stdout, secrets_list)
+            password = _read_ui_password(
+                stdin,
+                stdout,
+                secrets_list,
+                prompt=_t(lang, "ui_pw_prompt"),
+            )
         manager.set_ui_password(args.user, password)
         if args.json:
             stdout.write(_dump_json({"updated": True, "username": args.user}))
             stdout.flush()
         else:
-            _write_line(stdout, f"Updated Web UI credentials for {args.user}.")
+            _write_line(stdout, _t(lang, "ui_pw_updated", user=args.user))
         return 0
 
     if ui_cmd == "status":
@@ -759,10 +1187,15 @@ def _handle_ui(
         else:
             _write_line(
                 stdout,
-                (
-                    f"Web UI: enabled={payload['ui_enabled']} bind={payload['ui_bind']}:{payload['ui_port']} "
-                    f"tls={payload['ui_tls']} auth_configured={payload['auth_configured']} "
-                    f"service={svc.get('state', 'unknown')}"
+                _t(
+                    lang,
+                    "ui_status_line",
+                    enabled=payload["ui_enabled"],
+                    bind=payload["ui_bind"],
+                    port=payload["ui_port"],
+                    tls=payload["ui_tls"],
+                    auth=payload["auth_configured"],
+                    state=svc.get("state", "unknown"),
                 ),
             )
         return 0
@@ -786,14 +1219,16 @@ def _handle_uninstall(
     manager: ProxyManager,
     stdin: TextIO | None,
     stdout: TextIO,
+    *,
+    lang: str,
 ) -> int:
     if not args.yes:
         inp = stdin if stdin is not None else sys.stdin
-        stdout.write("Confirm complete uninstallation of ipv6proxy? [y/N]: ")
+        stdout.write(_t(lang, "uninstall_confirm"))
         stdout.flush()
         reply = inp.readline()
         if reply.strip().lower() not in {"y", "yes"}:
-            _write_line(stdout, "Uninstall cancelled.")
+            _write_line(stdout, _t(lang, "uninstall_cancelled"))
             return 1
 
     res = manager.uninstall(purge_config=not args.keep_config)
@@ -803,9 +1238,12 @@ def _handle_uninstall(
     else:
         _write_line(
             stdout,
-            (
-                f"Uninstalled ipv6proxy (removed_files={len(res['removed_files'])}, "
-                f"removed_ufw_rules={res['removed_ufw_rules']}, purged_config={res['purged_config']})."
+            _t(
+                lang,
+                "uninstall_done",
+                files=len(res["removed_files"]),
+                rules=res["removed_ufw_rules"],
+                purged=res["purged_config"],
             ),
         )
     return 0
@@ -844,24 +1282,25 @@ def _menu_prompt_secret(inp: TextIO, out: TextIO, label: str, secrets_list: list
     return secret
 
 
-def _menu_render(out: TextIO) -> None:
+def _menu_render(out: TextIO, *, lang: str = "vi") -> None:
     menu_lines = [
         "",
         "==========================================",
-        "        IPv6 Proxy Manager (ipv6proxy)    ",
+        _t(lang, "menu_title"),
         "==========================================",
-        " 1. Kiểm tra & Bật IPv6 / Trạng thái hệ thống",
-        " 2. Cấu hình IPv6 chính / Subnet / Gateway",
-        " 3. Tạo hàng loạt IPv6 Proxy",
-        " 4. Xem & Xuất danh sách Proxy",
-        " 5. Đổi Username / Password Proxy",
-        " 6. Xoay (Rotate) IPv6 mới",
-        " 7. Kiểm tra sống/chết & Exit IPv6",
-        " 8. Xóa Proxy",
-        " 9. Quản lý Web UI tùy chọn",
-        "10. Cập nhật công cụ",
-        "11. Gỡ cài đặt hoàn toàn",
-        " 0. Thoát",
+        _t(lang, "menu_1"),
+        _t(lang, "menu_2"),
+        _t(lang, "menu_3"),
+        _t(lang, "menu_4"),
+        _t(lang, "menu_5"),
+        _t(lang, "menu_6"),
+        _t(lang, "menu_7"),
+        _t(lang, "menu_8"),
+        _t(lang, "menu_9"),
+        _t(lang, "menu_10"),
+        _t(lang, "menu_11"),
+        _t(lang, "menu_12"),
+        _t(lang, "menu_0"),
         "------------------------------------------",
     ]
     for line in menu_lines:
@@ -874,40 +1313,43 @@ def run_interactive_menu(
     stdin: TextIO | None = None,
     stdout: TextIO | None = None,
     stderr: TextIO | None = None,
+    lang: str | None = None,
 ) -> int:
-    """Run the interactive levip6-style numbered menu delegating all logic to ProxyManager."""
+    """Run the interactive bilingual numbered menu delegating all logic to ProxyManager."""
     inp = stdin if stdin is not None else sys.stdin
     out = stdout if stdout is not None else sys.stdout
     err = stderr if stderr is not None else sys.stderr
+    current_lang = _resolve_default_lang() if lang is None else _normalize_lang(lang)
     secrets_list: list[str] = []
 
     while True:
-        _menu_render(out)
+        _menu_render(out, lang=current_lang)
         try:
-            choice = _menu_prompt(inp, out, "Chọn chức năng (0-11)")
+            choice = _menu_prompt(inp, out, _t(current_lang, "menu_prompt_choice"))
         except _MenuEOF:
             return 0
 
         if choice == "0":
-            _write_line(out, "Đã thoát.")
+            _write_line(out, _t(current_lang, "menu_exited"))
             return 0
+
+        if choice == "12":
+            current_lang = "en" if current_lang == "vi" else "vi"
+            _write_line(out, _t(current_lang, "menu_lang_switched"))
+            continue
 
         try:
             if choice == "1":
                 status = manager.get_status()
-                _write_line(out, _format_status(status))
+                _write_line(out, _format_status(status, lang=current_lang))
             elif choice == "2":
-                subnet = _menu_prompt_optional(inp, out, "Subnet CIDR (Enter = tự động)")
-                gateway = _menu_prompt_optional(inp, out, "Gateway IPv6 (Enter = tự động)")
-                iface = _menu_prompt_optional(inp, out, "Network interface (Enter = tự động)")
-                mode = _menu_prompt_optional(
-                    inp,
-                    out,
-                    "Routing mode [local-route-ndppd/local-route/interface-addr] (Enter = mặc định)",
-                )
-                pub_v4 = _menu_prompt_optional(inp, out, "Public IPv4 (Enter = tự động)")
-                bind_v4 = _menu_prompt_optional(inp, out, "Bind IPv4 (Enter = tự động)")
-                prim_v6 = _menu_prompt_optional(inp, out, "Primary IPv6 (Enter = tự động)")
+                subnet = _menu_prompt_optional(inp, out, _t(current_lang, "menu_subnet"))
+                gateway = _menu_prompt_optional(inp, out, _t(current_lang, "menu_gateway"))
+                iface = _menu_prompt_optional(inp, out, _t(current_lang, "menu_iface"))
+                mode = _menu_prompt_optional(inp, out, _t(current_lang, "menu_mode"))
+                pub_v4 = _menu_prompt_optional(inp, out, _t(current_lang, "menu_pub_v4"))
+                bind_v4 = _menu_prompt_optional(inp, out, _t(current_lang, "menu_bind_v4"))
+                prim_v6 = _menu_prompt_optional(inp, out, _t(current_lang, "menu_prim_v6"))
                 cfg = manager.setup_network(
                     subnet_cidr=subnet,
                     gateway_ipv6=gateway,
@@ -921,26 +1363,41 @@ def run_interactive_menu(
                 )
                 _write_line(
                     out,
-                    f"Đã lưu cấu hình mạng: {cfg.interface} | {cfg.subnet_cidr} | mode={cfg.routing_mode}",
+                    _t(
+                        current_lang,
+                        "menu_net_saved",
+                        iface=cfg.interface,
+                        subnet=cfg.subnet_cidr,
+                        mode=cfg.routing_mode,
+                    ),
                 )
             elif choice == "3":
-                raw_count = _menu_prompt(inp, out, "Số lượng proxy")
+                raw_count = _menu_prompt(inp, out, _t(current_lang, "menu_count"))
                 if not raw_count.isdigit():
-                    raise ProxyServiceError(f"Số lượng không hợp lệ: {raw_count!r}")
+                    raise ProxyServiceError(_t(current_lang, "menu_invalid_count", raw=raw_count))
                 count = int(raw_count)
-                raw_start = _menu_prompt(inp, out, "Cổng bắt đầu", default="10000")
+                raw_start = _menu_prompt(inp, out, _t(current_lang, "menu_start_port"), default="10000")
                 if not raw_start.isdigit():
-                    raise ProxyServiceError(f"Cổng bắt đầu không hợp lệ: {raw_start!r}")
+                    raise ProxyServiceError(_t(current_lang, "menu_invalid_port", raw=raw_start))
                 start_port = int(raw_start)
-                protocol = _menu_prompt(inp, out, "Giao thức [http/socks5/both]", default="http")
-                auth_mode = _menu_prompt(inp, out, "Xác thực [shared/random]", default="shared")
+                protocol = _menu_prompt(inp, out, _t(current_lang, "menu_protocol"), default="http")
+                auth_mode = _menu_prompt(
+                    inp,
+                    out,
+                    _t(current_lang, "menu_auth_mode"),
+                    default="shared",
+                ).strip().lower()
+                if auth_mode not in _AUTH_MODES:
+                    raise ProxyServiceError(_t(current_lang, "menu_invalid_auth_mode", mode=auth_mode))
                 shared_user = None
                 shared_pass = None
                 if auth_mode == "shared":
-                    shared_user = _menu_prompt_optional(inp, out, "Username (Enter = ngẫu nhiên)")
-                    raw_pw = _menu_prompt_secret(inp, out, "Password (Enter = ngẫu nhiên)", secrets_list)
+                    shared_user = _menu_prompt_optional(inp, out, _t(current_lang, "menu_user_opt"))
+                    raw_pw = _menu_prompt_secret(inp, out, _t(current_lang, "menu_pass_opt"), secrets_list)
                     shared_pass = raw_pw if raw_pw else None
-                replace_ans = _menu_prompt(inp, out, "Thay thế proxy hiện có? [y/N]", default="N")
+                elif auth_mode == "none":
+                    _write_line(out, _t(current_lang, "warn_no_auth"))
+                replace_ans = _menu_prompt(inp, out, _t(current_lang, "menu_replace"), default="N")
                 res = manager.create_proxies(
                     count=count,
                     start_port=start_port,
@@ -950,70 +1407,99 @@ def run_interactive_menu(
                     shared_pass=shared_pass,
                     replace_existing=replace_ans.lower() in {"y", "yes"},
                 )
-                _write_line(out, f"Đã tạo {len(res['created'])} proxy (tổng: {res['total']}).")
+                _write_line(
+                    out,
+                    _t(current_lang, "created_proxies", count=len(res["created"]), total=res["total"]),
+                )
             elif choice == "4":
                 proxies = manager.list_proxies()
                 host = _display_host_from_manager(manager)
-                _write_line(out, _format_proxy_table(proxies, host))
+                _write_line(out, _format_proxy_table(proxies, host, lang=current_lang))
                 if proxies:
-                    _write_line(out, "\n--- Danh sách xuất (ip:port:user:pass) ---")
+                    _write_line(out, _t(current_lang, "menu_export_header"))
                     out.write(manager.export_proxies(fmt="ip:port:user:pass"))
                     out.flush()
+                    _write_line(out, _t(current_lang, "menu_export_hint"))
             elif choice == "5":
-                raw_ports = _menu_prompt_optional(inp, out, "Danh sách cổng (vd: 10000,10001 hoặc Enter = tất cả)")
+                raw_ports = _menu_prompt_optional(inp, out, _t(current_lang, "menu_ports_passwd"))
                 ports = _parse_ports_csv(raw_ports) if raw_ports is not None else None
-                rand_ans = _menu_prompt(inp, out, "Tạo user/pass ngẫu nhiên từng proxy? [y/N]", default="N")
-                if rand_ans.lower() in {"y", "yes"}:
-                    res = manager.update_credentials(ports=ports, random_per_proxy=True)
+                auth_mode = _menu_prompt(
+                    inp,
+                    out,
+                    _t(current_lang, "menu_passwd_mode"),
+                    default="shared",
+                ).strip().lower()
+                if auth_mode not in _AUTH_MODES:
+                    raise ProxyServiceError(_t(current_lang, "menu_invalid_auth_mode", mode=auth_mode))
+                if auth_mode == "random":
+                    res = manager.update_credentials(ports=ports, random_per_proxy=True, auth_mode="random")
+                elif auth_mode == "none":
+                    res = manager.update_credentials(ports=ports, auth_mode="none")
+                    _write_line(out, _t(current_lang, "warn_no_auth"))
                 else:
-                    new_user = _menu_prompt_optional(inp, out, "Username mới (Enter = giữ nguyên)")
-                    raw_pw = _menu_prompt_secret(inp, out, "Password mới (Enter = giữ nguyên)", secrets_list)
+                    new_user = _menu_prompt_optional(inp, out, _t(current_lang, "menu_new_user"))
+                    raw_pw = _menu_prompt_secret(inp, out, _t(current_lang, "menu_new_pass"), secrets_list)
                     new_pass = raw_pw if raw_pw else None
                     res = manager.update_credentials(
                         username=new_user,
                         password=new_pass,
                         ports=ports,
                         random_per_proxy=False,
+                        auth_mode="shared",
                     )
-                _write_line(out, f"Đã cập nhật thông tin đăng nhập cho {len(res['updated'])} proxy.")
+                _write_line(out, _t(current_lang, "menu_creds_done", count=len(res["updated"])))
             elif choice == "6":
-                raw_ports = _menu_prompt_optional(inp, out, "Danh sách cổng xoay IPv6 (Enter = tất cả)")
+                raw_ports = _menu_prompt_optional(inp, out, _t(current_lang, "menu_ports_rotate"))
                 ports = _parse_ports_csv(raw_ports) if raw_ports is not None else None
                 res = manager.rotate_proxies(ports=ports)
-                _write_line(out, f"Đã xoay IPv6 mới cho {len(res['rotated'])} proxy.")
+                _write_line(out, _t(current_lang, "menu_rotated_done", count=len(res["rotated"])))
             elif choice == "7":
-                raw_ports = _menu_prompt_optional(inp, out, "Danh sách cổng kiểm tra (Enter = tất cả)")
+                raw_ports = _menu_prompt_optional(inp, out, _t(current_lang, "menu_ports_check"))
                 ports = _parse_ports_csv(raw_ports) if raw_ports is not None else None
                 summary = manager.check_proxies(ports=ports)
                 _write_line(
                     out,
-                    f"Kết quả kiểm tra: {summary['passed']}/{summary['total']} đạt (lỗi: {summary['failed']}).",
+                    _t(
+                        current_lang,
+                        "menu_check_done",
+                        passed=summary["passed"],
+                        total=summary["total"],
+                        failed=summary["failed"],
+                    ),
                 )
             elif choice == "8":
-                raw_ports = _menu_prompt(inp, out, "Cổng cần xóa (vd: 10000,10001 hoặc 'all')")
+                raw_ports = _menu_prompt(inp, out, _t(current_lang, "menu_ports_delete"))
                 if raw_ports.lower() == "all":
-                    confirm = _menu_prompt(inp, out, "Xác nhận xóa TẤT CẢ proxy? [y/N]", default="N")
+                    confirm = _menu_prompt(inp, out, _t(current_lang, "menu_delete_confirm_all"), default="N")
                     if confirm.lower() not in {"y", "yes"}:
-                        _write_line(out, "Đã hủy thao tác xóa.")
+                        _write_line(out, _t(current_lang, "menu_delete_cancelled"))
                         continue
                     ports = None
                 else:
                     ports = _parse_ports_csv(raw_ports)
                 res = manager.delete_proxies(ports=ports)
-                _write_line(out, f"Đã xóa {len(res['deleted'])} proxy (còn lại: {res['remaining']}).")
+                _write_line(
+                    out,
+                    _t(
+                        current_lang,
+                        "menu_deleted_done",
+                        count=len(res["deleted"]),
+                        remaining=res["remaining"],
+                    ),
+                )
             elif choice == "9":
-                _write_line(out, "1. Bật Web UI  |  2. Tắt Web UI  |  3. Đổi mật khẩu Web UI  |  0. Quay lại")
-                sub = _menu_prompt(inp, out, "Chọn mục Web UI", default="0")
+                _write_line(out, _t(current_lang, "menu_ui_bar"))
+                sub = _menu_prompt(inp, out, _t(current_lang, "menu_ui_choice"), default="0")
                 if sub == "1":
-                    bind = _menu_prompt(inp, out, "Địa chỉ bind (127.0.0.1 hoặc 0.0.0.0)", default="127.0.0.1")
-                    raw_port = _menu_prompt(inp, out, "Cổng Web UI", default="8443")
+                    bind = _menu_prompt(inp, out, _t(current_lang, "menu_ui_bind"), default="127.0.0.1")
+                    raw_port = _menu_prompt(inp, out, _t(current_lang, "menu_ui_port"), default="8443")
                     if not raw_port.isdigit():
-                        raise ProxyServiceError(f"Cổng không hợp lệ: {raw_port!r}")
-                    user = _menu_prompt(inp, out, "Tên đăng nhập admin", default="admin")
-                    password = _menu_prompt_secret(inp, out, "Mật khẩu admin (>= 10 ký tự)", secrets_list)
+                        raise ProxyServiceError(_t(current_lang, "menu_invalid_port", raw=raw_port))
+                    user = _menu_prompt(inp, out, _t(current_lang, "menu_ui_user"), default="admin")
+                    password = _menu_prompt_secret(inp, out, _t(current_lang, "menu_ui_pw"), secrets_list)
                     if not password:
-                        raise ProxyServiceError("Mật khẩu Web UI không được để trống")
-                    tls_ans = _menu_prompt(inp, out, "Bật HTTPS (TLS)? [Y/n]", default="Y")
+                        raise ProxyServiceError(_t(current_lang, "menu_ui_pw_empty"))
+                    tls_ans = _menu_prompt(inp, out, _t(current_lang, "menu_ui_tls"), default="Y")
                     res = manager.enable_ui(
                         bind=bind,
                         port=int(raw_port),
@@ -1021,20 +1507,23 @@ def run_interactive_menu(
                         password=password,
                         tls=tls_ans.lower() not in {"n", "no"},
                     )
-                    _write_line(out, f"Đã bật Web UI tại {res['ui_bind']}:{res['ui_port']}.")
+                    _write_line(
+                        out,
+                        _t(current_lang, "menu_ui_enabled", bind=res["ui_bind"], port=res["ui_port"]),
+                    )
                 elif sub == "2":
                     manager.disable_ui()
-                    _write_line(out, "Đã tắt Web UI.")
+                    _write_line(out, _t(current_lang, "menu_ui_disabled"))
                 elif sub == "3":
-                    user = _menu_prompt(inp, out, "Tên đăng nhập admin", default="admin")
-                    password = _menu_prompt_secret(inp, out, "Mật khẩu mới (>= 10 ký tự)", secrets_list)
+                    user = _menu_prompt(inp, out, _t(current_lang, "menu_ui_user"), default="admin")
+                    password = _menu_prompt_secret(inp, out, _t(current_lang, "menu_ui_pw_new"), secrets_list)
                     if not password:
-                        raise ProxyServiceError("Mật khẩu Web UI không được để trống")
+                        raise ProxyServiceError(_t(current_lang, "menu_ui_pw_empty"))
                     manager.set_ui_password(user, password)
-                    _write_line(out, f"Đã cập nhật mật khẩu Web UI cho {user}.")
+                    _write_line(out, _t(current_lang, "menu_ui_pw_done", user=user))
             elif choice == "10":
-                url = _menu_prompt_optional(inp, out, "Base URL (Enter = dùng cấu hình hiện tại)")
-                pin = _menu_prompt_optional(inp, out, "Expected manifest SHA-256 (Enter = bỏ qua)")
+                url = _menu_prompt_optional(inp, out, _t(current_lang, "menu_update_url"))
+                pin = _menu_prompt_optional(inp, out, _t(current_lang, "menu_update_pin"))
                 _run_update(
                     manager,
                     base_url=url,
@@ -1044,18 +1533,22 @@ def run_interactive_menu(
                     secrets_list=secrets_list,
                     stdout=out,
                     stderr=err,
+                    lang=current_lang,
                 )
             elif choice == "11":
-                confirm = _menu_prompt(inp, out, "Gõ 'YES' để xác nhận gỡ cài đặt hoàn toàn")
+                confirm = _menu_prompt(inp, out, _t(current_lang, "menu_uninstall_confirm"))
                 if confirm != "YES":
-                    _write_line(out, "Đã hủy gỡ cài đặt.")
+                    _write_line(out, _t(current_lang, "menu_uninstall_cancelled"))
                     continue
-                keep_ans = _menu_prompt(inp, out, "Giữ lại cấu hình /etc/ipv6proxy? [y/N]", default="N")
+                keep_ans = _menu_prompt(inp, out, _t(current_lang, "menu_uninstall_keep"), default="N")
                 res = manager.uninstall(purge_config=keep_ans.lower() not in {"y", "yes"})
-                _write_line(out, f"Đã gỡ cài đặt hoàn toàn (removed_files={len(res['removed_files'])}).")
+                _write_line(
+                    out,
+                    _t(current_lang, "menu_uninstall_done", files=len(res["removed_files"])),
+                )
                 return 0
             else:
-                _write_line(err, f"Lựa chọn không hợp lệ: {choice!r}")
+                _write_line(err, _t(current_lang, "menu_invalid_choice", choice=choice))
         except _MenuEOF:
             return 0
         except (
@@ -1089,9 +1582,16 @@ def main(
 
     if not argv_list:
         mgr = manager if manager is not None else _build_default_manager()
-        return run_interactive_menu(mgr, stdin=stdin, stdout=out, stderr=err)
+        return run_interactive_menu(
+            mgr,
+            stdin=stdin,
+            stdout=out,
+            stderr=err,
+            lang=_resolve_default_lang(),
+        )
 
-    parser = build_parser()
+    peek_lang = _peek_lang_from_argv(argv_list)
+    parser = build_parser(lang=peek_lang)
     try:
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             args = parser.parse_args(argv_list)
@@ -1101,6 +1601,8 @@ def main(
             return 0
         return code if isinstance(code, int) else 2
 
+    lang = _normalize_lang(getattr(args, "lang", peek_lang))
+
     if getattr(args, "password", None):
         secrets_list.append(args.password)
 
@@ -1108,10 +1610,12 @@ def main(
 
     try:
         cmd = args.command
+        if cmd is None or cmd == "menu":
+            return run_interactive_menu(mgr, stdin=stdin, stdout=out, stderr=err, lang=lang)
         if cmd == "status":
-            return _handle_status(args, mgr, out)
+            return _handle_status(args, mgr, out, lang=lang)
         if cmd == "net-setup":
-            return _handle_net_setup(args, mgr, out)
+            return _handle_net_setup(args, mgr, out, lang=lang)
         if cmd == "net-apply":
             mgr.apply_network()
             return 0
@@ -1119,23 +1623,23 @@ def main(
             mgr.clear_network()
             return 0
         if cmd == "create":
-            return _handle_create(args, mgr, secrets_list, out)
+            return _handle_create(args, mgr, secrets_list, out, lang=lang)
         if cmd == "list":
-            return _handle_list(args, mgr, out)
+            return _handle_list(args, mgr, out, lang=lang)
         if cmd == "export":
-            return _handle_export(args, mgr, out)
+            return _handle_export(args, mgr, out, lang=lang)
         if cmd == "rotate":
-            return _handle_rotate(args, mgr, out)
+            return _handle_rotate(args, mgr, out, lang=lang)
         if cmd == "passwd":
-            return _handle_passwd(args, mgr, secrets_list, out)
+            return _handle_passwd(args, mgr, secrets_list, out, lang=lang)
         if cmd == "check":
-            return _handle_check(args, mgr, out)
+            return _handle_check(args, mgr, out, lang=lang)
         if cmd == "delete":
-            return _handle_delete(args, mgr, out)
+            return _handle_delete(args, mgr, out, lang=lang)
         if cmd == "ui":
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
                 try:
-                    return _handle_ui(args, parser, mgr, secrets_list, stdin, out)
+                    return _handle_ui(args, parser, mgr, secrets_list, stdin, out, lang=lang)
                 except SystemExit as exc:
                     code = exc.code
                     return 0 if code is None else (code if isinstance(code, int) else 2)
@@ -1149,11 +1653,12 @@ def main(
                 secrets_list=secrets_list,
                 stdout=out,
                 stderr=err,
+                lang=lang,
             )
             return 0
         if cmd == "uninstall":
-            return _handle_uninstall(args, mgr, stdin, out)
-        _write_line(err, f"Unknown command: {cmd!r}")
+            return _handle_uninstall(args, mgr, stdin, out, lang=lang)
+        _write_line(err, _t(lang, "unknown_cmd", cmd=cmd))
         return 2
     except (
         ProxyServiceError,
@@ -1167,7 +1672,7 @@ def main(
         ValueError,
         OSError,
     ) as exc:
-        _write_line(err, f"Error: {_redact_secrets(str(exc), secrets_list)}")
+        _write_line(err, f"{_t(lang, 'err_prefix')}: {_redact_secrets(str(exc), secrets_list)}")
         return 1
 
 

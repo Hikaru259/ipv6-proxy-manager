@@ -66,7 +66,15 @@ _STATUS_SERVICES: tuple[str, ...] = (
     "ipv6proxy-net",
 )
 _VALID_EXPORT_FORMATS: frozenset[str] = frozenset(
-    {"ip:port:user:pass", "user:pass@ip:port", "url", "json", "csv"}
+    {
+        "ip:port:user:pass",
+        "user:pass@ip:port",
+        "ipv6",
+        "ipv6:port:user:pass",
+        "url",
+        "json",
+        "csv",
+    }
 )
 
 
@@ -431,9 +439,9 @@ class ProxyManager:
             raise ProxyServiceError(
                 f"Invalid protocol {protocol!r}; expected 'http', 'socks5', or 'both'"
             )
-        if auth_mode not in ("shared", "random"):
+        if auth_mode not in ("shared", "random", "none"):
             raise ProxyServiceError(
-                f"Invalid auth_mode {auth_mode!r}; expected 'shared' or 'random'"
+                f"Invalid auth_mode {auth_mode!r}; expected 'shared', 'random', or 'none'"
             )
         start_port = validate_port(start_port)
 
@@ -484,7 +492,9 @@ class ProxyManager:
         else:
             protocols = [protocol] * count
 
-        if auth_mode == "shared":
+        if auth_mode == "none":
+            credentials = [("", "")] * count
+        elif auth_mode == "shared":
             resolved_user = (
                 validate_credential(shared_user, "username")
                 if shared_user is not None
@@ -497,7 +507,7 @@ class ProxyManager:
             )
             credentials = [(resolved_user, resolved_pass)] * count
         else:
-            used_usernames = {entry.username for entry in kept_proxies}
+            used_usernames = {entry.username for entry in kept_proxies if entry.username}
             credentials = []
             for _ in range(count):
                 user = _generate_random_credential(12)
@@ -631,8 +641,18 @@ class ProxyManager:
         password: str | None = None,
         ports: Sequence[int] | None = None,
         random_per_proxy: bool = False,
+        auth_mode: str | None = None,
     ) -> dict[str, Any]:
-        """Update username/password for all or selected proxies and reload 3proxy."""
+        """Update authentication mode or username/password for all or selected proxies and reload 3proxy."""
+        if auth_mode is not None and auth_mode not in ("shared", "random", "none"):
+            raise ProxyServiceError(
+                f"Invalid auth_mode {auth_mode!r}; expected 'shared', 'random', or 'none'"
+            )
+        if auth_mode == "shared" and random_per_proxy:
+            raise ProxyServiceError(
+                "Cannot combine auth_mode='shared' with random_per_proxy=True"
+            )
+
         config = self.store.load_config()
         prior_exists = self.store.state_path.exists()
         prior_state = self.store.load_state()
@@ -653,9 +673,16 @@ class ProxyManager:
                 raise ProxyServiceError(f"Requested proxy port(s) not found: {missing}")
             target_set = set(requested)
 
+        if auth_mode == "none":
+            effective_mode = "none"
+        elif auth_mode == "random" or (auth_mode is None and random_per_proxy):
+            effective_mode = "random"
+        else:
+            effective_mode = "shared"
+
         clean_user: str | None = None
         clean_pass: str | None = None
-        if not random_per_proxy:
+        if effective_mode == "shared":
             if username is None and password is None:
                 raise ProxyServiceError(
                     "Provide username and/or password, or set random_per_proxy=True"
@@ -668,7 +695,7 @@ class ProxyManager:
         used_usernames = {
             entry.username
             for entry in prior_state.proxies
-            if entry.port not in target_set
+            if entry.port not in target_set and entry.username
         }
         updated_entries: list[ProxyEntry] = []
         new_proxies: list[ProxyEntry] = []
@@ -676,7 +703,10 @@ class ProxyManager:
             if entry.port not in target_set:
                 new_proxies.append(entry)
                 continue
-            if random_per_proxy:
+            if effective_mode == "none":
+                new_user = ""
+                new_pass = ""
+            elif effective_mode == "random":
                 new_user = _generate_random_credential(12)
                 while new_user in used_usernames:
                     new_user = _generate_random_credential(12)
@@ -685,6 +715,10 @@ class ProxyManager:
             else:
                 new_user = clean_user if clean_user is not None else entry.username
                 new_pass = clean_pass if clean_pass is not None else entry.password
+                if not new_user or not new_pass:
+                    raise ProxyServiceError(
+                        "Both username and password are required when enabling authentication on no-auth proxies"
+                    )
             new_entry = ProxyEntry(
                 port=entry.port,
                 protocol=entry.protocol,
@@ -811,15 +845,33 @@ class ProxyManager:
                 )
         elif fmt == "ip:port:user:pass":
             for entry in proxies:
-                lines.append(f"{host}:{entry.port}:{entry.username}:{entry.password}")
+                if entry.has_auth:
+                    lines.append(f"{host}:{entry.port}:{entry.username}:{entry.password}")
+                else:
+                    lines.append(f"{host}:{entry.port}")
+        elif fmt == "ipv6":
+            for entry in proxies:
+                lines.append(entry.ipv6)
+        elif fmt == "ipv6:port:user:pass":
+            for entry in proxies:
+                if entry.has_auth:
+                    lines.append(f"[{entry.ipv6}]:{entry.port}:{entry.username}:{entry.password}")
+                else:
+                    lines.append(f"[{entry.ipv6}]:{entry.port}")
         elif fmt == "user:pass@ip:port":
             for entry in proxies:
-                lines.append(f"{entry.username}:{entry.password}@{host}:{entry.port}")
+                if entry.has_auth:
+                    lines.append(f"{entry.username}:{entry.password}@{host}:{entry.port}")
+                else:
+                    lines.append(f"{host}:{entry.port}")
         else:  # "url"
             for entry in proxies:
-                lines.append(
-                    f"{entry.protocol}://{entry.username}:{entry.password}@{host}:{entry.port}"
-                )
+                if entry.has_auth:
+                    lines.append(
+                        f"{entry.protocol}://{entry.username}:{entry.password}@{host}:{entry.port}"
+                    )
+                else:
+                    lines.append(f"{entry.protocol}://{host}:{entry.port}")
 
         return "\n".join(lines) + "\n"
 
