@@ -66,8 +66,8 @@ class TestRender3proxyConfig(unittest.TestCase):
         lines = cfg.splitlines()
         self.assertFalse(any(line.split()[0] == "daemon" for line in lines if line.strip()))
         self.assertNotIn("auth none", cfg)
-        self.assertIn("nserver 2001:4860:4860::8888", lines)
-        self.assertIn("nserver 2606:4700:4700::1111", lines)
+        self.assertIn("nserver 8.8.8.8", lines)
+        self.assertIn("nserver 1.1.1.1", lines)
         self.assertIn("nscache 65536", lines)
         self.assertIn("timeouts 1 5 30 60 180 1800 15 60", lines)
         self.assertIn("maxconn 750", lines)
@@ -76,6 +76,25 @@ class TestRender3proxyConfig(unittest.TestCase):
         self.assertIn("proxy -6 -n -a -p10000 -i198.51.100.2 -e2001:db8:1::1000", lines)
         self.assertIn("proxy -6 -n -a -p10001 -i198.51.100.2 -e2001:db8:1::1001", lines)
         self.assertFalse(any(line.startswith("socks ") for line in lines))
+
+    def test_custom_dns_servers_rendering_ipv6_and_ipv4(self) -> None:
+        config = AppConfig(
+            dns_servers=["2001:4860:4860::8888", "2606:4700:4700::1111", "9.9.9.9"]
+        )
+        state = ProxyState(proxies=_make_proxies(1, protocol_mode="http"))
+
+        cfg, warnings = render_3proxy_config(config, state, arch="amd64")
+        self.assertEqual(warnings, [])
+        self.assertNotIn("\r\n", cfg)
+        lines = cfg.splitlines()
+        self.assertEqual(
+            lines[:3],
+            [
+                "nserver 2001:4860:4860::8888",
+                "nserver 2606:4700:4700::1111",
+                "nserver 9.9.9.9",
+            ],
+        )
 
     def test_socks5_only_rendering_and_empty_bind_ipv4_fallback(self) -> None:
         config = AppConfig(bind_ipv4="")

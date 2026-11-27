@@ -146,6 +146,7 @@ class TestModels(unittest.TestCase):
         self.assertFalse(cfg.ui_enabled)
         self.assertEqual(cfg.ui_bind, "127.0.0.1")
         self.assertEqual(cfg.ui_port, 8443)
+        self.assertEqual(cfg.dns_servers, ["8.8.8.8", "1.1.1.1"])
         self.assertEqual(cfg.schema_version, 1)
 
         with self.assertRaises(ValueError):

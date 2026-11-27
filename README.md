@@ -325,7 +325,7 @@ unset UI_PASS
   ```bash
   sudo ipv6proxy net-setup --mode interface-addr
   ```
-- **Fail-closed IPv6 egress**: Trong `/etc/3proxy/3proxy.cfg`, mọi proxy chạy với cờ `-6` (trừ khi bạn chủ động sửa cấu hình `allow_ipv4_fallback`), đặt `deny * * 0.0.0.0/0` và `deny * * ::ffff:0:0/96` trước `allow <user>`, cùng DNS IPv6-only (`2001:4860:4860::8888`, `2606:4700:4700::1111`). Kết nối tới đích chỉ có IPv4 sẽ bị từ chối thay vì rò IPv4 VPS.
+- **Fail-closed IPv6 egress**: Trong `/etc/3proxy/3proxy.cfg`, mọi proxy chạy với cờ `-6` (trừ khi bạn chủ động sửa cấu hình `allow_ipv4_fallback`), đặt `deny * * 0.0.0.0/0` và `deny * * ::ffff:0:0/96` trước `allow <user>`, cùng cấu hình `nserver` mặc định (`8.8.8.8`, `1.1.1.1`) để `3proxy` phân giải bản ghi `AAAA` ổn định. Kết nối tới đích chỉ có IPv4 sẽ bị từ chối thay vì rò IPv4 VPS.
 - **An toàn SSH với UFW**: Trước khi kích hoạt `ufw`, `ipv6proxy` luôn quét các cổng SSH đang lắng nghe (`ss`, `sshd -T`, `ssh.socket`) để mở rule `ipv6proxy-ssh`, bật `IPV6=yes` trong `/etc/default/ufw`, gom dải cổng proxy thành rule `ipv6proxy-port`, và không bao giờ xóa rule UFW do người dùng tự tạo. Nếu hệ thống dùng cơ chế SSH đặc biệt không phát hiện được, hãy truyền `--force-ssh-port <PORT>`.
 
 ### 6.3. Đường dẫn tệp tin chính trên VPS

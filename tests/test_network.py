@@ -310,7 +310,7 @@ class TestGatewayThrowAndRouting(unittest.TestCase):
 
         apply_cmds = [cmd for cmd, _ in runner.commands]
         self.assertIn(
-            ["ip", "-6", "addr", "replace", "2001:db8:1::2/64", "dev", "enp1s0"],
+            ["ip", "-6", "addr", "replace", "2001:db8:1::2/64", "dev", "enp1s0", "nodad"],
             apply_cmds,
         )
         self.assertIn(
@@ -340,6 +340,30 @@ class TestGatewayThrowAndRouting(unittest.TestCase):
         self.assertIn(["systemctl", "disable", "--now", "ndppd"], clear_cmds)
         self.assertFalse(any("addr" in cmd and "del" in cmd for cmd in clear_cmds))
         self.assertFalse(any("default" in cmd for cmd in clear_cmds))
+
+    def test_off_subnet_global_gw_adds_onlink_host_route_before_default(self) -> None:
+        runner = FakeRunner()
+        cfg = AppConfig(
+            interface="ens18",
+            primary_ipv6="2001:db8:105:6c:526::1",
+            subnet_cidr="2001:db8:105:6c:526::/80",
+            gateway_ipv6="2001:db8:105:6c::1",
+            routing_mode="local-route-ndppd",
+        )
+        apply_routing(runner, cfg)
+
+        cmds = [cmd for cmd, _ in runner.commands]
+        addr_cmd = ["ip", "-6", "addr", "replace", "2001:db8:105:6c:526::1/80", "dev", "ens18", "nodad"]
+        onlink_gw_cmd = ["ip", "-6", "route", "replace", "2001:db8:105:6c::1/128", "dev", "ens18"]
+        default_gw_cmd = ["ip", "-6", "route", "replace", "default", "via", "2001:db8:105:6c::1", "dev", "ens18"]
+        local_route_cmd = ["ip", "-6", "route", "replace", "local", "2001:db8:105:6c:526::/80", "dev", "lo"]
+
+        self.assertIn(addr_cmd, cmds)
+        self.assertIn(onlink_gw_cmd, cmds)
+        self.assertIn(default_gw_cmd, cmds)
+        self.assertIn(local_route_cmd, cmds)
+        self.assertLess(cmds.index(onlink_gw_cmd), cmds.index(default_gw_cmd))
+        self.assertFalse(any("throw" in cmd for cmd in cmds))
 
     def test_kernel_rejecting_throw_raises_network_routing_error(self) -> None:
         runner = FakeRunner()

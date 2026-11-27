@@ -18,8 +18,8 @@ VALID_PROXY_PROTOCOLS: frozenset[str] = frozenset({"http", "socks5"})
 _CREDENTIAL_RE = re.compile(r"^[A-Za-z0-9_-]{3,64}\Z", re.ASCII)
 
 DEFAULT_DNS_SERVERS: tuple[str, ...] = (
-    "2001:4860:4860::8888",
-    "2606:4700:4700::1111",
+    "8.8.8.8",
+    "1.1.1.1",
 )
 DEFAULT_ECHO_ENDPOINTS: tuple[str, ...] = (
     "https://api6.ipify.org",

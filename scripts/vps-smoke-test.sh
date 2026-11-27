@@ -9,6 +9,7 @@ BASE_URL=""
 AUTH_TOKEN=""
 ALLOW_INSECURE_HTTP=0
 SUBNET_CIDR=""
+PRIMARY_IPV6=""
 GATEWAY_IPV6=""
 NET_IFACE=""
 ROUTING_MODE=""
@@ -75,6 +76,7 @@ Options:
   --token <bearer>                Optional Bearer token for --base-url downloads
   --allow-insecure-http           Allow plain http:// release URLs during staging tests
   --subnet <cidr>                 Override auto-detected IPv6 subnet CIDR
+  --primary-ipv6 <ip>             Override auto-detected primary IPv6 address
   --gateway <ip>                  Override auto-detected IPv6 gateway
   --iface <iface>                 Override auto-detected network interface
   --mode <mode>                   Routing mode: local-route-ndppd | local-route | interface-addr
@@ -108,6 +110,11 @@ parse_args() {
             --subnet)
                 [[ $# -ge 2 ]] || die "--subnet requires a CIDR argument"
                 SUBNET_CIDR="$2"
+                shift 2
+                ;;
+            --primary-ipv6)
+                [[ $# -ge 2 ]] || die "--primary-ipv6 requires an IPv6 address argument"
+                PRIMARY_IPV6="$2"
                 shift 2
                 ;;
             --gateway)
@@ -458,6 +465,7 @@ assert_3_network_egress_no_ipv4_leak_and_rotation() {
 
     local -a net_args=(net-setup --auto --json)
     [[ -n "${SUBNET_CIDR}" ]] && net_args+=(--subnet "${SUBNET_CIDR}")
+    [[ -n "${PRIMARY_IPV6}" ]] && net_args+=(--primary-ipv6 "${PRIMARY_IPV6}")
     [[ -n "${GATEWAY_IPV6}" ]] && net_args+=(--gateway "${GATEWAY_IPV6}")
     [[ -n "${NET_IFACE}" ]] && net_args+=(--iface "${NET_IFACE}")
     [[ -n "${ROUTING_MODE}" ]] && net_args+=(--mode "${ROUTING_MODE}")
@@ -664,13 +672,16 @@ assert_5_restart_ufw_ram_and_uninstall() {
         systemctl restart ndppd
     fi
     systemctl restart 3proxy
-    sleep 1
+    sleep 2
 
     systemctl is-active --quiet ipv6proxy-net.service || die "ipv6proxy-net.service not active after restart!"
     systemctl is-active --quiet 3proxy || die "3proxy service not active after restart!"
 
     local post_restart_check
-    post_restart_check="$(ipv6proxy check --json)"
+    set +e; post_restart_check="$(ipv6proxy check --json 2>&1)"; local check_rc=$?; set -e
+    if [[ "${check_rc}" -ne 0 ]]; then
+        die "Post-restart 'ipv6proxy check --json' failed (rc=${check_rc}): ${post_restart_check}"
+    fi
     python3 - "${post_restart_check}" <<'PY'
 import json
 import sys
@@ -683,7 +694,7 @@ PY
     # UFW SSH guard + coalesced ipv6proxy-port check.
     local ufw_out ssh_port
     ufw_out="$(ufw status)"
-    ssh_port="$(ss -tlpn 2>/dev/null | awk '/sshd/ {match($4, /:([0-9]+)$/, m); if (m[1] != "") {print m[1]; exit}}' || true)"
+    ssh_port=$(ss -tlpn 2>/dev/null | python3 -c "import re, sys; print(next((m.group(1) for l in sys.stdin if 'sshd' in l and len(l.split()) >= 4 for m in [re.search(r':([0-9]+)$', l.split()[3])] if m), ''))" || true)
     ssh_port="${ssh_port:-22}"
 
     if ! grep -Eq "(^|[[:space:]])${ssh_port}/tcp([[:space:]]|$)|OpenSSH" <<< "${ufw_out}"; then

@@ -415,15 +415,15 @@ def _ensure_primary_and_gateway(
     runner: CommandRunner,
     config: AppConfig,
     iface: str,
-    prefixlen: int | None,
+    subnet_obj: ipaddress.IPv6Network | None,
 ) -> None:
     if config.primary_ipv6.strip():
         primary_ip = canonicalize_ipv6(config.primary_ipv6)
         if not _interface_has_ipv6(runner, iface, primary_ip):
-            plen = prefixlen if prefixlen is not None else 64
+            plen = subnet_obj.prefixlen if subnet_obj is not None else 64
             try:
                 runner.run(
-                    ["ip", "-6", "addr", "replace", f"{primary_ip}/{plen}", "dev", iface],
+                    ["ip", "-6", "addr", "replace", f"{primary_ip}/{plen}", "dev", iface, "nodad"],
                     check=True,
                 )
             except CommandExecutionError as exc:
@@ -434,7 +434,13 @@ def _ensure_primary_and_gateway(
     if config.gateway_ipv6.strip():
         gateway_ip = canonicalize_ipv6(_strip_zone(config.gateway_ipv6))
         if not _default_route_has_gateway(runner, iface, gateway_ip):
+            gw = ipaddress.IPv6Address(gateway_ip)
             try:
+                if not gw.is_link_local and (subnet_obj is None or gw not in subnet_obj):
+                    runner.run(
+                        ["ip", "-6", "route", "replace", f"{gateway_ip}/128", "dev", iface],
+                        check=True,
+                    )
                 runner.run(
                     ["ip", "-6", "route", "replace", "default", "via", gateway_ip, "dev", iface],
                     check=True,
@@ -474,9 +480,8 @@ def apply_routing(
     iface = _validate_interface_name(config.interface)
     subnet_obj = parse_subnet(config.subnet_cidr) if config.subnet_cidr.strip() else None
     subnet_cidr = str(subnet_obj) if subnet_obj is not None else ""
-    prefixlen = subnet_obj.prefixlen if subnet_obj is not None else None
 
-    _ensure_primary_and_gateway(runner, config, iface, prefixlen)
+    _ensure_primary_and_gateway(runner, config, iface, subnet_obj)
 
     if config.routing_mode in {"local-route-ndppd", "local-route"}:
         if not subnet_cidr:
