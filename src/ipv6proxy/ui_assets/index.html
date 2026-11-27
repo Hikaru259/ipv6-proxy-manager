@@ -1,0 +1,1825 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IPv6 Proxy Manager — Bảng điều khiển</title>
+<style>
+  :root {
+    --bg: #070b14;
+    --surface: #0f172a;
+    --surface-2: #152036;
+    --surface-hover: #1a2742;
+    --border: #1e293b;
+    --border-strong: #334155;
+    --text: #e2e8f0;
+    --text-muted: #94a3b8;
+    --text-dim: #64748b;
+    --accent: #38bdf8;
+    --accent-2: #6366f1;
+    --accent-bg: rgba(56, 189, 248, 0.12);
+    --green: #10b981;
+    --green-bg: rgba(16, 185, 129, 0.14);
+    --red: #f43f5e;
+    --red-bg: rgba(244, 63, 94, 0.14);
+    --amber: #f59e0b;
+    --amber-bg: rgba(245, 158, 11, 0.14);
+    --gray-bg: rgba(148, 163, 184, 0.12);
+    --radius: 12px;
+    --radius-sm: 8px;
+    --shadow: 0 18px 45px rgba(2, 6, 23, 0.55);
+    --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    background: radial-gradient(circle at top right, rgba(99, 102, 241, 0.12), transparent 40%),
+                radial-gradient(circle at top left, rgba(56, 189, 248, 0.10), transparent 36%),
+                var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .hidden {
+    display: none !important;
+  }
+
+  .mono {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+  }
+
+  /* Login View */
+  .login-shell {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+
+  .login-card {
+    width: 100%;
+    max-width: 410px;
+    background: linear-gradient(180deg, rgba(19, 28, 49, 0.96), rgba(15, 23, 42, 0.98));
+    border: 1px solid var(--border-strong);
+    border-radius: 16px;
+    padding: 32px 28px;
+    box-shadow: var(--shadow);
+  }
+
+  .brand-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 22px;
+  }
+
+  .brand-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 11px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #06101e;
+    font-weight: 800;
+    font-size: 15px;
+    letter-spacing: -0.02em;
+    flex-shrink: 0;
+  }
+
+  .brand-title {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .brand-sub {
+    margin: 2px 0 0;
+    color: var(--text-muted);
+    font-size: 12.5px;
+  }
+
+  .field {
+    margin-bottom: 15px;
+  }
+
+  .field label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+
+  .input, .select {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+    background: #0a101f;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13.5px;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .input:focus, .select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
+  }
+
+  .alert {
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    font-size: 12.5px;
+    margin-bottom: 16px;
+    border: 1px solid transparent;
+  }
+
+  .alert-error {
+    background: var(--red-bg);
+    border-color: rgba(244, 63, 94, 0.35);
+    color: #fecdd3;
+  }
+
+  .alert-info {
+    background: var(--accent-bg);
+    border-color: rgba(56, 189, 248, 0.35);
+    color: #bae6fd;
+  }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 8px 14px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+    background: var(--surface-2);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+    white-space: nowrap;
+  }
+
+  .btn:hover:not(:disabled) {
+    background: var(--surface-hover);
+    border-color: #475569;
+  }
+
+  .btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  .btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .btn-primary {
+    background: linear-gradient(135deg, #0ea5e9, #6366f1);
+    border-color: transparent;
+    color: #ffffff;
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background: linear-gradient(135deg, #38bdf8, #818cf8);
+    border-color: transparent;
+  }
+
+  .btn-success {
+    background: rgba(16, 185, 129, 0.16);
+    border-color: rgba(16, 185, 129, 0.4);
+    color: #6ee7b7;
+  }
+
+  .btn-success:hover:not(:disabled) {
+    background: rgba(16, 185, 129, 0.25);
+  }
+
+  .btn-danger {
+    background: rgba(244, 63, 94, 0.14);
+    border-color: rgba(244, 63, 94, 0.38);
+    color: #fda4af;
+  }
+
+  .btn-danger:hover:not(:disabled) {
+    background: rgba(244, 63, 94, 0.24);
+  }
+
+  .btn-sm {
+    padding: 4px 9px;
+    font-size: 12px;
+    border-radius: 6px;
+  }
+
+  .btn-full {
+    width: 100%;
+    padding: 11px 16px;
+  }
+
+  .spinner {
+    width: 14px;
+    height: 14px;
+    border: 2px solid rgba(255, 255, 255, 0.28);
+    border-top-color: #ffffff;
+    border-radius: 50%;
+    animation: spin 0.75s linear infinite;
+    display: inline-block;
+  }
+
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  /* Dashboard Layout */
+  .app-shell {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 20px 22px 44px;
+  }
+
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 14px 18px;
+    background: rgba(15, 23, 42, 0.88);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 18px;
+  }
+
+  .topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .meta-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    border: 1px solid var(--border-strong);
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .meta-pill strong {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  /* KPI Strip */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(180px, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+
+  @media (max-width: 1180px) {
+    .kpi-grid {
+      grid-template-columns: repeat(3, minmax(180px, 1fr));
+    }
+  }
+
+  @media (max-width: 720px) {
+    .kpi-grid {
+      grid-template-columns: repeat(1, minmax(0, 1fr));
+    }
+  }
+
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 15px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .kpi-label {
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    font-weight: 600;
+  }
+
+  .kpi-value {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+
+  .kpi-sub {
+    font-size: 12px;
+    color: var(--text-muted);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .progress-track {
+    width: 100%;
+    height: 6px;
+    background: #0a101f;
+    border-radius: 999px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    margin-top: 2px;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    width: 0%;
+    transition: width 0.25s ease;
+  }
+
+  /* Badges / Pills */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+
+  .badge-http {
+    background: rgba(56, 189, 248, 0.14);
+    color: #7dd3fc;
+    border: 1px solid rgba(56, 189, 248, 0.3);
+  }
+
+  .badge-socks5 {
+    background: rgba(168, 85, 247, 0.14);
+    color: #d8b4fe;
+    border: 1px solid rgba(168, 85, 247, 0.3);
+  }
+
+  .badge-pass {
+    background: var(--green-bg);
+    color: #6ee7b7;
+    border: 1px solid rgba(16, 185, 129, 0.35);
+  }
+
+  .badge-fail {
+    background: var(--red-bg);
+    color: #fda4af;
+    border: 1px solid rgba(244, 63, 94, 0.35);
+  }
+
+  .badge-unchecked {
+    background: var(--gray-bg);
+    color: var(--text-muted);
+    border: 1px solid rgba(148, 163, 184, 0.28);
+  }
+
+  .badge-warn {
+    background: var(--amber-bg);
+    color: #fcd34d;
+    border: 1px solid rgba(245, 158, 11, 0.35);
+  }
+
+  /* Toolbar & Filters */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(21, 32, 54, 0.55);
+  }
+
+  .toolbar-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .filter-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    flex: 1;
+  }
+
+  .search-input {
+    max-width: 280px;
+    min-width: 190px;
+  }
+
+  .filter-select {
+    width: auto;
+    min-width: 135px;
+  }
+
+  .checkbox-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.5px;
+    color: var(--text-muted);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  input[type="checkbox"] {
+    accent-color: var(--accent);
+    width: 15px;
+    height: 15px;
+    cursor: pointer;
+  }
+
+  /* Table */
+  .table-wrap {
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    min-width: 960px;
+  }
+
+  thead th {
+    padding: 11px 12px;
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    background: rgba(10, 16, 31, 0.65);
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  tbody td {
+    padding: 10px 12px;
+    border-bottom: 1px solid rgba(30, 41, 59, 0.7);
+    vertical-align: middle;
+  }
+
+  tbody tr:hover {
+    background: rgba(26, 39, 66, 0.45);
+  }
+
+  tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  .auth-cell {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .error-hint {
+    display: block;
+    font-size: 11px;
+    color: #fda4af;
+    margin-top: 3px;
+    max-width: 240px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .row-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .empty-state {
+    padding: 46px 20px;
+    text-align: center;
+    color: var(--text-muted);
+  }
+
+  /* Modals */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 6, 23, 0.76);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    z-index: 60;
+  }
+
+  .modal {
+    width: 100%;
+    max-width: 470px;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+
+  .modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 15px 18px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .modal-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  .modal-body {
+    padding: 18px;
+  }
+
+  .modal-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  @media (max-width: 520px) {
+    .modal-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 14px 18px;
+    border-top: 1px solid var(--border);
+    background: rgba(10, 16, 31, 0.45);
+  }
+
+  /* Toast */
+  .toast-stack {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 80;
+    max-width: 380px;
+  }
+
+  .toast {
+    padding: 11px 14px;
+    border-radius: 10px;
+    background: #131f38;
+    border: 1px solid var(--border-strong);
+    color: var(--text);
+    box-shadow: var(--shadow);
+    font-size: 13px;
+  }
+
+  .toast-ok {
+    border-color: rgba(16, 185, 129, 0.45);
+    color: #a7f3d0;
+  }
+
+  .toast-err {
+    border-color: rgba(244, 63, 94, 0.5);
+    color: #fecdd3;
+  }
+</style>
+</head>
+<body>
+
+<div id="loginView" class="login-shell">
+  <div class="login-card">
+    <div class="brand-header">
+      <div class="brand-icon">v6</div>
+      <div>
+        <h1 class="brand-title">IPv6 Proxy Manager</h1>
+        <p class="brand-sub">Bảng điều khiển quản trị HTTP / SOCKS5 IPv6</p>
+      </div>
+    </div>
+
+    <div id="loginAlert" class="alert alert-error hidden"></div>
+
+    <form id="loginForm">
+      <div class="field">
+        <label for="loginUsername">Tên đăng nhập</label>
+        <input id="loginUsername" class="input" type="text" autocomplete="username" required placeholder="admin">
+      </div>
+      <div class="field">
+        <label for="loginPassword">Mật khẩu quản trị</label>
+        <input id="loginPassword" class="input" type="password" autocomplete="current-password" required placeholder="••••••••••">
+      </div>
+      <button id="loginBtn" class="btn btn-primary btn-full" type="submit">Đăng nhập</button>
+    </form>
+  </div>
+</div>
+
+<div id="dashboardView" class="app-shell hidden">
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand-icon">v6</div>
+      <div>
+        <div style="font-size:16px;font-weight:700;letter-spacing:-0.01em;">IPv6 Proxy Manager</div>
+        <div class="mono" style="color:var(--text-muted);font-size:11.5px;" id="headerHostLine">Đang tải thông tin VPS...</div>
+      </div>
+      <span class="meta-pill">Tài khoản: <strong id="headerUsername">-</strong></span>
+      <span class="meta-pill">Mode: <strong id="headerRoutingMode">-</strong></span>
+    </div>
+    <div class="topbar-right">
+      <button id="refreshBtn" class="btn" type="button">Làm mới</button>
+      <button id="logoutBtn" class="btn btn-danger" type="button">Đăng xuất</button>
+    </div>
+  </header>
+
+  <section class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label">Tổng Proxy</div>
+      <div class="kpi-value" id="kpiTotalProxies">0</div>
+      <div class="kpi-sub">
+        <span class="badge badge-http" id="kpiHttpCount">HTTP: 0</span>
+        <span class="badge badge-socks5" id="kpiSocksCount">SOCKS5: 0</span>
+      </div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-label">Kiểm tra Live</div>
+      <div class="kpi-value" id="kpiHealthCount">0 / 0</div>
+      <div class="kpi-sub" id="kpiLatencyText">Chưa chạy kiểm tra</div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-label">VPS RAM</div>
+      <div class="kpi-value" id="kpiRamValue">-</div>
+      <div class="progress-track"><div class="progress-fill" id="kpiRamBar"></div></div>
+      <div class="kpi-sub" id="kpiRamSub">Đang đọc /proc/meminfo</div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-label">Trạng thái Dịch vụ</div>
+      <div class="kpi-sub" style="margin-top:6px;">
+        <span class="badge badge-unchecked" id="svc3proxy">3proxy: -</span>
+        <span class="badge badge-unchecked" id="svcNdppd">ndppd: -</span>
+      </div>
+      <div class="kpi-sub" id="svcMemoryText" style="margin-top:4px;">RSS: -</div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-label">Subnet IPv6</div>
+      <div class="kpi-value mono" style="font-size:15px;word-break:break-all;" id="kpiSubnetCidr">-</div>
+      <div class="kpi-sub" id="kpiSubnetCap">Khả dụng: -</div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="toolbar">
+      <div class="toolbar-group">
+        <button id="openCreateBtn" class="btn btn-primary" type="button">+ Tạo Proxy</button>
+        <button id="rotateSelectedBtn" class="btn" type="button">Xoay IPv6</button>
+        <button id="openPasswdBtn" class="btn" type="button">Đổi User/Pass</button>
+        <button id="checkBtn" class="btn btn-success" type="button">
+          <span id="checkSpinner" class="spinner hidden"></span>
+          <span id="checkBtnLabel">Check All</span>
+        </button>
+      </div>
+      <div class="toolbar-group">
+        <button id="exportTxtBtn" class="btn" type="button">Xuất .txt</button>
+        <button id="copyAllBtn" class="btn" type="button">Copy All</button>
+        <button id="deleteSelectedBtn" class="btn btn-danger" type="button">Xóa Proxy</button>
+      </div>
+    </div>
+
+    <div class="filter-bar">
+      <div class="filter-controls">
+        <input id="searchInput" class="input search-input" type="search" placeholder="Tìm port, IPv6, user, exit IP...">
+        <select id="protocolFilter" class="select filter-select">
+          <option value="all">Giao thức: Tất cả</option>
+          <option value="http">HTTP</option>
+          <option value="socks5">SOCKS5</option>
+        </select>
+        <select id="statusFilter" class="select filter-select">
+          <option value="all">Trạng thái: Tất cả</option>
+          <option value="pass">PASS</option>
+          <option value="fail">FAIL</option>
+          <option value="unchecked">UNCHECKED</option>
+        </select>
+        <label class="checkbox-label">
+          <input id="revealAllToggle" type="checkbox">
+          <span>Hiện toàn bộ mật khẩu</span>
+        </label>
+      </div>
+      <div class="toolbar-group">
+        <span class="meta-pill" id="selectionSummary">Đã chọn: <strong>0</strong></span>
+        <button id="clearSelectionBtn" class="btn btn-sm hidden" type="button">Bỏ chọn</button>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:38px;"><input id="selectAllCheckbox" type="checkbox" title="Chọn tất cả hiển thị"></th>
+            <th>Port</th>
+            <th>Giao thức</th>
+            <th>IPv6 gán</th>
+            <th>Tài khoản (User:Pass)</th>
+            <th>Trạng thái</th>
+            <th>Observed Exit IPv6</th>
+            <th>Latency</th>
+            <th>Thao tác</th>
+          </tr>
+        </thead>
+        <tbody id="proxyTableBody"></tbody>
+      </table>
+      <div id="emptyState" class="empty-state hidden">
+        Chưa có proxy nào phù hợp. Nhấn <strong>+ Tạo Proxy</strong> để khởi tạo.
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Create Proxies Modal -->
+<div id="createModal" class="modal-backdrop hidden">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 class="modal-title">Tạo IPv6 Proxy mới</h2>
+      <button class="btn btn-sm" type="button" data-close-modal="createModal">Đóng</button>
+    </div>
+    <form id="createForm">
+      <div class="modal-body">
+        <div class="modal-grid">
+          <div class="field">
+            <label for="createCount">Số lượng Proxy</label>
+            <input id="createCount" class="input" type="number" min="1" max="2000" value="10" required>
+          </div>
+          <div class="field">
+            <label for="createStartPort">Port bắt đầu</label>
+            <input id="createStartPort" class="input" type="number" min="1024" max="65535" value="10000" required>
+          </div>
+        </div>
+        <div class="modal-grid">
+          <div class="field">
+            <label for="createProtocol">Giao thức</label>
+            <select id="createProtocol" class="select">
+              <option value="http">HTTP</option>
+              <option value="socks5">SOCKS5</option>
+              <option value="both">Both (50/50 HTTP &amp; SOCKS5)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="createAuthMode">Chế độ xác thực</label>
+            <select id="createAuthMode" class="select">
+              <option value="shared">Dùng chung (Shared)</option>
+              <option value="random">Ngẫu nhiên mỗi port (Random)</option>
+            </select>
+          </div>
+        </div>
+        <div id="sharedCredFields" class="modal-grid">
+          <div class="field">
+            <label for="createSharedUser">Username (để trống = tự sinh)</label>
+            <input id="createSharedUser" class="input" type="text" placeholder="3-64 ký tự [A-Za-z0-9_-]">
+          </div>
+          <div class="field">
+            <label for="createSharedPass">Password (để trống = tự sinh)</label>
+            <input id="createSharedPass" class="input" type="text" placeholder="3-64 ký tự [A-Za-z0-9_-]">
+          </div>
+        </div>
+        <label class="checkbox-label">
+          <input id="createReplaceExisting" type="checkbox">
+          <span>Thay thế toàn bộ proxy hiện có</span>
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" type="button" data-close-modal="createModal">Hủy</button>
+        <button id="createSubmitBtn" class="btn btn-primary" type="submit">Tạo Proxy</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Change Credentials Modal -->
+<div id="passwdModal" class="modal-backdrop hidden">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 class="modal-title">Đổi Username / Password Proxy</h2>
+      <button class="btn btn-sm" type="button" data-close-modal="passwdModal">Đóng</button>
+    </div>
+    <form id="passwdForm">
+      <div class="modal-body">
+        <div id="passwdTargetInfo" class="alert alert-info"></div>
+        <div class="field">
+          <label class="checkbox-label">
+            <input id="passwdRandomToggle" type="checkbox">
+            <span>Tạo ngẫu nhiên riêng từng proxy (Random per proxy)</span>
+          </label>
+        </div>
+        <div id="passwdCustomFields" class="modal-grid">
+          <div class="field">
+            <label for="passwdUser">Username mới (tùy chọn)</label>
+            <input id="passwdUser" class="input" type="text" placeholder="Giữ nguyên nếu bỏ trống">
+          </div>
+          <div class="field">
+            <label for="passwdPass">Password mới (tùy chọn)</label>
+            <input id="passwdPass" class="input" type="text" placeholder="Giữ nguyên nếu bỏ trống">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" type="button" data-close-modal="passwdModal">Hủy</button>
+        <button id="passwdSubmitBtn" class="btn btn-primary" type="submit">Cập nhật</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Confirm Modal -->
+<div id="confirmModal" class="modal-backdrop hidden">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="confirmTitle" class="modal-title">Xác nhận thao tác</h2>
+      <button class="btn btn-sm" type="button" data-close-modal="confirmModal">Đóng</button>
+    </div>
+    <div class="modal-body">
+      <p id="confirmMessage" style="margin:0;color:var(--text-muted);"></p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" type="button" data-close-modal="confirmModal">Hủy</button>
+      <button id="confirmOkBtn" class="btn btn-danger" type="button">Xác nhận</button>
+    </div>
+  </div>
+</div>
+
+<div id="toastStack" class="toast-stack"></div>
+
+<script>
+(function() {
+  "use strict";
+
+  const state = {
+    authenticated: false,
+    username: "",
+    csrfToken: "",
+    publicIpv4: "",
+    host: "127.0.0.1",
+    proxies: [],
+    statusData: null,
+    selectedPorts: new Set(),
+    revealedPorts: new Set(),
+    revealAll: false,
+    checkResultsByPort: new Map(),
+    lastCheckSummary: null,
+    isChecking: false,
+    lockoutTimer: null,
+    confirmCallback: null
+  };
+
+  function el(id) {
+    return document.getElementById(id);
+  }
+
+  function showToast(message, isError) {
+    const stack = el("toastStack");
+    const toast = document.createElement("div");
+    toast.className = "toast " + (isError ? "toast-err" : "toast-ok");
+    toast.textContent = message;
+    stack.appendChild(toast);
+    window.setTimeout(function() {
+      if (toast.parentNode) {
+        toast.parentNode.removeChild(toast);
+      }
+    }, 4200);
+  }
+
+  function openModal(id) {
+    el(id).classList.remove("hidden");
+  }
+
+  function closeModal(id) {
+    el(id).classList.add("hidden");
+  }
+
+  function clearLockoutTimer() {
+    if (state.lockoutTimer !== null) {
+      window.clearInterval(state.lockoutTimer);
+      state.lockoutTimer = null;
+    }
+  }
+
+  function setLoginError(message, retryAfterSeconds) {
+    const box = el("loginAlert");
+    clearLockoutTimer();
+    if (!message) {
+      box.classList.add("hidden");
+      box.textContent = "";
+      return;
+    }
+    box.classList.remove("hidden");
+    if (typeof retryAfterSeconds === "number" && retryAfterSeconds > 0) {
+      let remaining = Math.ceil(retryAfterSeconds);
+      const updateMsg = function() {
+        box.textContent = "Quá nhiều lần đăng nhập sai. Vui lòng thử lại sau " + remaining + " giây.";
+      };
+      updateMsg();
+      state.lockoutTimer = window.setInterval(function() {
+        remaining -= 1;
+        if (remaining <= 0) {
+          clearLockoutTimer();
+          box.textContent = "Bạn có thể thử đăng nhập lại.";
+          return;
+        }
+        updateMsg();
+      }, 1000);
+    } else {
+      box.textContent = message;
+    }
+  }
+
+  function showLoginView() {
+    state.authenticated = false;
+    state.csrfToken = "";
+    state.proxies = [];
+    state.selectedPorts.clear();
+    state.revealedPorts.clear();
+    el("dashboardView").classList.add("hidden");
+    el("loginView").classList.remove("hidden");
+  }
+
+  function showDashboardView() {
+    setLoginError("");
+    el("loginView").classList.add("hidden");
+    el("dashboardView").classList.remove("hidden");
+  }
+
+  async function apiFetch(url, options) {
+    const opts = Object.assign({ credentials: "same-origin", headers: {} }, options || {});
+    const method = (opts.method || "GET").toUpperCase();
+    if (method !== "GET" && method !== "HEAD" && state.csrfToken) {
+      opts.headers["X-CSRF-Token"] = state.csrfToken;
+    }
+    const resp = await fetch(url, opts);
+    if (resp.status === 401 && url !== "/api/login") {
+      showLoginView();
+      throw new Error("Phiên đăng nhập đã hết hạn");
+    }
+    return resp;
+  }
+
+  function updateServiceBadge(elementId, name, svcInfo) {
+    const badge = el(elementId);
+    badge.className = "badge";
+    if (!svcInfo) {
+      badge.classList.add("badge-unchecked");
+      badge.textContent = name + ": unknown";
+      return;
+    }
+    if (svcInfo.active) {
+      badge.classList.add("badge-pass");
+      badge.textContent = name + ": active";
+    } else {
+      badge.classList.add("badge-fail");
+      badge.textContent = name + ": " + (svcInfo.state || "inactive");
+    }
+  }
+
+  function renderStatusKpis(data) {
+    state.statusData = data;
+    el("headerUsername").textContent = data.username || state.username || "admin";
+    const cfg = data.config || {};
+    const subnet = data.subnet || {};
+    const proxies = data.proxies || {};
+    const ram = data.ram || {};
+    const services = data.services || {};
+
+    const hostLabel = cfg.public_ipv4 || cfg.bind_ipv4 || "127.0.0.1";
+    el("headerHostLine").textContent = "IP: " + hostLabel + "  •  Interface: " + (cfg.interface || "chưa cấu hình");
+    el("headerRoutingMode").textContent = cfg.routing_mode || "-";
+
+    el("kpiTotalProxies").textContent = String(proxies.total || 0);
+    el("kpiHttpCount").textContent = "HTTP: " + String(proxies.http || 0);
+    el("kpiSocksCount").textContent = "SOCKS5: " + String(proxies.socks5 || 0);
+
+    if (ram.used_mb !== null && ram.used_mb !== undefined && ram.total_mb) {
+      const pct = Math.min(100, Math.max(0, Math.round((ram.used_mb / ram.total_mb) * 100)));
+      el("kpiRamValue").textContent = ram.used_mb + " / " + ram.total_mb + " MB";
+      el("kpiRamBar").style.width = pct + "%";
+      el("kpiRamSub").textContent = "Đang dùng " + pct + "% (còn " + (ram.available_mb ?? "-") + " MB)";
+    } else {
+      el("kpiRamValue").textContent = "N/A";
+      el("kpiRamBar").style.width = "0%";
+      el("kpiRamSub").textContent = "Không đọc được /proc/meminfo";
+    }
+
+    updateServiceBadge("svc3proxy", "3proxy", services["3proxy"]);
+    updateServiceBadge("svcNdppd", "ndppd", services["ndppd"]);
+    const rss3p = services["3proxy"] && services["3proxy"].rss_mb !== null && services["3proxy"].rss_mb !== undefined
+      ? services["3proxy"].rss_mb + " MB"
+      : "-";
+    const rssNdp = services["ndppd"] && services["ndppd"].rss_mb !== null && services["ndppd"].rss_mb !== undefined
+      ? services["ndppd"].rss_mb + " MB"
+      : "-";
+    el("svcMemoryText").textContent = "RSS: 3proxy " + rss3p + " • ndppd " + rssNdp;
+
+    el("kpiSubnetCidr").textContent = subnet.configured ? subnet.cidr : "Chưa cấu hình";
+    if (subnet.configured) {
+      el("kpiSubnetCap").textContent = "Đã dùng " + subnet.used + " / " + subnet.total_usable + " (còn " + subnet.available + ")";
+    } else {
+      el("kpiSubnetCap").textContent = "Chạy ipv6proxy setup để cấu hình";
+    }
+
+    renderHealthKpi();
+  }
+
+  function renderHealthKpi() {
+    const total = state.proxies.length;
+    let checked = 0;
+    let passed = 0;
+    const latencies = [];
+    for (let i = 0; i < state.proxies.length; i++) {
+      const res = state.checkResultsByPort.get(state.proxies[i].port);
+      if (res) {
+        checked += 1;
+        if (res.ok) {
+          passed += 1;
+        }
+        if (typeof res.latency_ms === "number") {
+          latencies.push(res.latency_ms);
+        }
+      }
+    }
+    el("kpiHealthCount").textContent = passed + " / " + checked;
+    if (checked === 0) {
+      el("kpiLatencyText").textContent = total > 0 ? "Nhấn Check All để kiểm tra " + total + " proxy" : "Chưa có proxy";
+    } else {
+      const avg = latencies.length > 0
+        ? (latencies.reduce(function(a, b) { return a + b; }, 0) / latencies.length).toFixed(1) + " ms"
+        : "-";
+      el("kpiLatencyText").textContent = "PASS: " + passed + " • FAIL: " + (checked - passed) + " • TB: " + avg;
+    }
+  }
+
+  function getFilteredProxies() {
+    const q = el("searchInput").value.trim().toLowerCase();
+    const proto = el("protocolFilter").value;
+    const st = el("statusFilter").value;
+
+    return state.proxies.filter(function(p) {
+      if (proto !== "all" && p.protocol !== proto) {
+        return false;
+      }
+      const checkRes = state.checkResultsByPort.get(p.port);
+      const liveStatus = !checkRes ? "unchecked" : (checkRes.ok ? "pass" : "fail");
+      if (st !== "all" && liveStatus !== st) {
+        return false;
+      }
+      if (!q) {
+        return true;
+      }
+      const haystack = [
+        String(p.port),
+        p.protocol,
+        p.ipv6,
+        p.username,
+        checkRes && checkRes.observed_ipv6 ? checkRes.observed_ipv6 : ""
+      ].join(" ").toLowerCase();
+      return haystack.indexOf(q) !== -1;
+    });
+  }
+
+  function updateSelectionUi() {
+    const count = state.selectedPorts.size;
+    const summary = el("selectionSummary");
+    summary.textContent = "Đã chọn: ";
+    const strong = document.createElement("strong");
+    strong.textContent = String(count);
+    summary.appendChild(strong);
+
+    el("clearSelectionBtn").classList.toggle("hidden", count === 0);
+    el("checkBtnLabel").textContent = count > 0 ? ("Check Selected (" + count + ")") : "Check All";
+    el("rotateSelectedBtn").textContent = count > 0 ? ("Xoay IPv6 (" + count + ")") : "Xoay tất cả";
+    el("deleteSelectedBtn").textContent = count > 0 ? ("Xóa (" + count + ")") : "Xóa tất cả";
+  }
+
+  function renderProxyTable() {
+    const tbody = el("proxyTableBody");
+    while (tbody.firstChild) {
+      tbody.removeChild(tbody.firstChild);
+    }
+
+    const rows = getFilteredProxies();
+    el("emptyState").classList.toggle("hidden", rows.length > 0);
+
+    let allFilteredSelected = rows.length > 0;
+    for (let i = 0; i < rows.length; i++) {
+      if (!state.selectedPorts.has(rows[i].port)) {
+        allFilteredSelected = false;
+        break;
+      }
+    }
+    el("selectAllCheckbox").checked = allFilteredSelected;
+
+    for (let i = 0; i < rows.length; i++) {
+      const p = rows[i];
+      const checkRes = state.checkResultsByPort.get(p.port);
+      const tr = document.createElement("tr");
+
+      // 1. Checkbox
+      const tdCheck = document.createElement("td");
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = state.selectedPorts.has(p.port);
+      cb.addEventListener("change", function() {
+        if (cb.checked) {
+          state.selectedPorts.add(p.port);
+        } else {
+          state.selectedPorts.delete(p.port);
+        }
+        updateSelectionUi();
+        renderProxyTable();
+      });
+      tdCheck.appendChild(cb);
+      tr.appendChild(tdCheck);
+
+      // 2. Port
+      const tdPort = document.createElement("td");
+      tdPort.className = "mono";
+      tdPort.style.fontWeight = "700";
+      tdPort.textContent = String(p.port);
+      tr.appendChild(tdPort);
+
+      // 3. Protocol
+      const tdProto = document.createElement("td");
+      const protoBadge = document.createElement("span");
+      protoBadge.className = "badge " + (p.protocol === "socks5" ? "badge-socks5" : "badge-http");
+      protoBadge.textContent = p.protocol.toUpperCase();
+      tdProto.appendChild(protoBadge);
+      tr.appendChild(tdProto);
+
+      // 4. Assigned IPv6
+      const tdIpv6 = document.createElement("td");
+      tdIpv6.className = "mono";
+      tdIpv6.textContent = p.ipv6;
+      tr.appendChild(tdIpv6);
+
+      // 5. Auth (masked with click-to-reveal)
+      const tdAuth = document.createElement("td");
+      const authWrap = document.createElement("div");
+      authWrap.className = "auth-cell";
+
+      const isRowRevealed = state.revealAll || state.revealedPorts.has(p.port);
+      const credSpan = document.createElement("span");
+      credSpan.className = "mono";
+      const shownPass = (isRowRevealed && p.password !== "********") ? p.password : "********";
+      credSpan.textContent = p.username + ":" + shownPass;
+      authWrap.appendChild(credSpan);
+
+      const eyeBtn = document.createElement("button");
+      eyeBtn.type = "button";
+      eyeBtn.className = "btn btn-sm";
+      eyeBtn.textContent = isRowRevealed ? "Ẩn" : "Hiện";
+      eyeBtn.addEventListener("click", function() {
+        toggleRevealRow(p.port);
+      });
+      authWrap.appendChild(eyeBtn);
+
+      const copyRowBtn = document.createElement("button");
+      copyRowBtn.type = "button";
+      copyRowBtn.className = "btn btn-sm";
+      copyRowBtn.textContent = "Copy";
+      copyRowBtn.addEventListener("click", function() {
+        copySingleProxy(p);
+      });
+      authWrap.appendChild(copyRowBtn);
+
+      tdAuth.appendChild(authWrap);
+      tr.appendChild(tdAuth);
+
+      // 6. Live Status
+      const tdStatus = document.createElement("td");
+      const statusBadge = document.createElement("span");
+      if (!checkRes) {
+        statusBadge.className = "badge badge-unchecked";
+        statusBadge.textContent = "UNCHECKED";
+        tdStatus.appendChild(statusBadge);
+      } else if (checkRes.ok) {
+        statusBadge.className = "badge badge-pass";
+        statusBadge.textContent = "PASS";
+        tdStatus.appendChild(statusBadge);
+      } else {
+        statusBadge.className = "badge badge-fail";
+        statusBadge.textContent = "FAIL";
+        tdStatus.appendChild(statusBadge);
+        if (checkRes.error) {
+          const errLine = document.createElement("span");
+          errLine.className = "error-hint";
+          errLine.title = checkRes.error;
+          errLine.textContent = checkRes.error;
+          tdStatus.appendChild(errLine);
+        }
+      }
+      tr.appendChild(tdStatus);
+
+      // 7. Observed Exit IPv6
+      const tdObs = document.createElement("td");
+      tdObs.className = "mono";
+      tdObs.textContent = (checkRes && checkRes.observed_ipv6) ? checkRes.observed_ipv6 : "—";
+      tr.appendChild(tdObs);
+
+      // 8. Latency
+      const tdLat = document.createElement("td");
+      tdLat.className = "mono";
+      tdLat.textContent = (checkRes && typeof checkRes.latency_ms === "number")
+        ? (checkRes.latency_ms.toFixed(1) + " ms")
+        : "—";
+      tr.appendChild(tdLat);
+
+      // 9. Per-row Actions
+      const tdAct = document.createElement("td");
+      const actWrap = document.createElement("div");
+      actWrap.className = "row-actions";
+
+      const rowCheckBtn = document.createElement("button");
+      rowCheckBtn.type = "button";
+      rowCheckBtn.className = "btn btn-sm btn-success";
+      rowCheckBtn.textContent = "Check";
+      rowCheckBtn.disabled = state.isChecking;
+      rowCheckBtn.addEventListener("click", function() {
+        runCheck([p.port]);
+      });
+
+      const rowRotateBtn = document.createElement("button");
+      rowRotateBtn.type = "button";
+      rowRotateBtn.className = "btn btn-sm";
+      rowRotateBtn.textContent = "Xoay";
+      rowRotateBtn.addEventListener("click", function() {
+        rotatePorts([p.port]);
+      });
+
+      const rowDeleteBtn = document.createElement("button");
+      rowDeleteBtn.type = "button";
+      rowDeleteBtn.className = "btn btn-sm btn-danger";
+      rowDeleteBtn.textContent = "Xóa";
+      rowDeleteBtn.addEventListener("click", function() {
+        askConfirm(
+          "Xóa Proxy Port " + p.port,
+          "Bạn có chắc chắn muốn xóa proxy port " + p.port + " (" + p.ipv6 + ")?",
+          function() { deletePorts([p.port]); }
+        );
+      });
+
+      actWrap.appendChild(rowCheckBtn);
+      actWrap.appendChild(rowRotateBtn);
+      actWrap.appendChild(rowDeleteBtn);
+      tdAct.appendChild(actWrap);
+      tr.appendChild(tdAct);
+
+      tbody.appendChild(tr);
+    }
+
+    updateSelectionUi();
+    renderHealthKpi();
+  }
+
+  async function loadStatus() {
+    const resp = await apiFetch("/api/status");
+    const data = await resp.json();
+    if (!resp.ok) {
+      throw new Error(data.error || "Không thể tải trạng thái hệ thống");
+    }
+    state.authenticated = true;
+    state.username = data.username || state.username;
+    state.csrfToken = data.csrf_token || state.csrfToken;
+    renderStatusKpis(data);
+    return data;
+  }
+
+  async function loadProxies() {
+    const needReveal = state.revealAll || state.revealedPorts.size > 0;
+    const url = needReveal ? "/api/proxies?reveal=1" : "/api/proxies";
+    const resp = await apiFetch(url);
+    const data = await resp.json();
+    if (!resp.ok) {
+      throw new Error(data.error || "Không thể tải danh sách proxy");
+    }
+    state.proxies = data.proxies || [];
+    state.publicIpv4 = data.public_ipv4 || "";
+    state.host = data.host || "127.0.0.1";
+
+    const activePortSet = new Set(state.proxies.map(function(p) { return p.port; }));
+    for (const port of Array.from(state.selectedPorts)) {
+      if (!activePortSet.has(port)) {
+        state.selectedPorts.delete(port);
+      }
+    }
+    for (const port of Array.from(state.checkResultsByPort.keys())) {
+      if (!activePortSet.has(port)) {
+        state.checkResultsByPort.delete(port);
+      }
+    }
+    renderProxyTable();
+  }
+
+  async function refreshAll() {
+    await Promise.all([loadStatus(), loadProxies()]);
+  }
+
+  async function toggleRevealRow(port) {
+    if (state.revealAll) {
+      state.revealAll = false;
+      el("revealAllToggle").checked = false;
+    }
+    if (state.revealedPorts.has(port)) {
+      state.revealedPorts.delete(port);
+      renderProxyTable();
+      return;
+    }
+    state.revealedPorts.add(port);
+    try {
+      await loadProxies();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  async function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+      return;
+    }
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.left = "-9999px";
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    document.body.removeChild(ta);
+  }
+
+  async function copySingleProxy(proxy) {
+    try {
+      let pass = proxy.password;
+      if (pass === "********") {
+        const resp = await apiFetch("/api/proxies?reveal=1");
+        const data = await resp.json();
+        const found = (data.proxies || []).find(function(item) { return item.port === proxy.port; });
+        if (found) {
+          pass = found.password;
+        }
+      }
+      const line = state.host + ":" + proxy.port + ":" + proxy.username + ":" + pass;
+      await copyText(line);
+      showToast("Đã copy proxy port " + proxy.port, false);
+    } catch (err) {
+      showToast("Copy thất bại: " + err.message, true);
+    }
+  }
+
+  async function copyAllProxies() {
+    try {
+      const resp = await apiFetch("/api/proxies/export?fmt=ip:port:user:pass");
+      const text = await resp.text();
+      if (!resp.ok) {
+        throw new Error("Không thể xuất danh sách proxy");
+      }
+      const trimmed = text.trim();
+      if (!trimmed) {
+        showToast("Không có proxy nào để copy", true);
+        return;
+      }
+      await copyText(trimmed);
+      const count = trimmed.split("\n").length;
+      showToast("Đã copy " + count + " proxy (IP:PORT:USER:PASS)", false);
+    } catch (err) {
+      showToast("Copy thất bại: " + err.message, true);
+    }
+  }
+
+  function exportTxt() {
+    window.location.href = "/api/proxies/export?fmt=ip:port:user:pass";
+  }
+
+  async function runCheck(portsOverride) {
+    if (state.isChecking) {
+      return;
+    }
+    const ports = Array.isArray(portsOverride)
+      ? portsOverride
+      : (state.selectedPorts.size > 0 ? Array.from(state.selectedPorts) : null);
+
+    state.isChecking = true;
+    el("checkBtn").disabled = true;
+    el("checkSpinner").classList.remove("hidden");
+    el("checkBtnLabel").textContent = "Đang kiểm tra...";
+    renderProxyTable();
+
+    try {
+      const resp = await apiFetch("/api/proxies/check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ports: ports })
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        throw new Error(data.error || "Kiểm tra proxy thất bại");
+      }
+      const results = data.results || [];
+      for (let i = 0; i < results.length; i++) {
+        state.checkResultsByPort.set(results[i].port, results[i]);
+      }
+      state.lastCheckSummary = data;
+      showToast(
+        "Kiểm tra xong: " + data.passed + "/" + data.total + " PASS" +
+        (data.avg_latency_ms !== null ? (" (" + data.avg_latency_ms + " ms)") : ""),
+        data.failed > 0
+      );
+    } catch (err) {
+      showToast(err.message, true);
+    } finally {
+      state.isChecking = false;
+      el("checkBtn").disabled = false;
+      el("checkSpinner").classList.add("hidden");
+      renderProxyTable();
+    }
+  }
+
+  async function rotatePorts(ports) {
+    try {
+      const resp = await apiFetch("/api/proxies/rotate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ports: ports })
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        throw new Error(data.error || "Xoay IPv6 thất bại");
+      }
+      const rotated = data.rotated || [];
+      for (let i = 0; i < rotated.length; i++) {
+        state.checkResultsByPort.delete(rotated[i].port);
+      }
+      showToast("Đã xoay IPv6 cho " + rotated.length + " proxy", false);
+      await refreshAll();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  async function deletePorts(ports) {
+    try {
+      const resp = await apiFetch("/api/proxies/delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ports: ports })
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        throw new Error(data.error || "Xóa proxy thất bại");
+      }
+      const deleted = data.deleted || [];
+      for (let i = 0; i < deleted.length; i++) {
+        state.selectedPorts.delete(deleted[i].port);
+        state.checkResultsByPort.delete(deleted[i].port);
+      }
+      showToast("Đã xóa " + deleted.length + " proxy", false);
+      await refreshAll();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  function askConfirm(title, message, onConfirm) {
+    el("confirmTitle").textContent = title;
+    el("confirmMessage").textContent = message;
+    state.confirmCallback = onConfirm;
+    openModal("confirmModal");
+  }
+
+  // Event Listeners
+  el("loginForm").addEventListener("submit", async function(ev) {
+    ev.preventDefault();
+    const btn = el("loginBtn");
+    btn.disabled = true;
+    btn.textContent = "Đang xác thực...";
+    setLoginError("");
+
+    try {
+      const resp = await fetch("/api/login", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: el("loginUsername").value.trim(),
+          password: el("loginPassword").value
+        })
+      });
+      const data = await resp.json().catch(function() { return {}; });
+      if (resp.status === 429) {
+        const retryHeader = parseInt(resp.headers.get("Retry-After") || "0", 10);
+        const retrySec = data.retry_after || retryHeader || 60;
+        setLoginError(data.error || "Quá nhiều lần thử", retrySec);
+        return;
+      }
+      if (!resp.ok) {
+        setLoginError(data.error || "Sai tên đăng nhập hoặc mật khẩu");
+        return;
+      }
+      state.authenticated = true;
+      state.username = data.username || "";
+      state.csrfToken = data.csrf_token || "";
+      el("loginPassword").value = "";
+      showDashboardView();
+      await refreshAll();
+    } catch (err) {
+      setLoginError("Lỗi kết nối máy chủ: " + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Đăng nhập";
+    }
+  });
+
+  el("logoutBtn").addEventListener("click", async function() {
+    try {
+      await apiFetch("/api/logout", { method: "POST" });
+    } catch (_err) {
+      // Ignore errors on logout.
+    }
+    showLoginView();
+  });
+
+  el("refreshBtn").addEventListener("click", async function() {
+    try {
+      await refreshAll();
+      showToast("Đã làm mới dữ liệu", false);
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
+  el("checkBtn").addEventListener("click", function() {
+    runCheck(null);
+  });
+
+  el("rotateSelectedBtn").addEventListener("click", function() {
+    if (state.proxies.length === 0) {
+      showToast("Không có proxy nào để xoay", true);
+      return;
+    }
+    const selected = state.selectedPorts.size > 0 ? Array.from(state.selectedPorts) : null;
+    const msg = selected
+      ? ("Cấp phát IPv6 mới cho " + selected.length + " proxy đã chọn?")
+      : ("Cấp phát IPv6 mới cho TẤT CẢ " + state.proxies.length + " proxy?");
+    askConfirm("Xoay địa chỉ IPv6", msg, function() {
+      rotatePorts(selected);
+    });
+  });
+
+  el("deleteSelectedBtn").addEventListener("click", function() {
+    if (state.proxies.length === 0) {
+      showToast("Không có proxy nào để xóa", true);
+      return;
+    }
+    const selected = state.selectedPorts.size > 0 ? Array.from(state.selectedPorts) : null;
+    const msg = selected
+      ? ("Xóa vĩnh viễn " + selected.length + " proxy đã chọn? Các cổng sẽ được đóng trên UFW.")
+      : ("Xóa vĩnh viễn TẤT CẢ " + state.proxies.length + " proxy hiện có?");
+    askConfirm("Xóa Proxy", msg, function() {
+      deletePorts(selected);
+    });
+  });
+
+  el("exportTxtBtn").addEventListener("click", exportTxt);
+  el("copyAllBtn").addEventListener("click", copyAllProxies);
+
+  el("openCreateBtn").addEventListener("click", function() {
+    openModal("createModal");
+  });
+
+  el("createAuthMode").addEventListener("change", function() {
+    const isShared = el("createAuthMode").value === "shared";
+    el("sharedCredFields").classList.toggle("hidden", !isShared);
+  });
+
+  el("createForm").addEventListener("submit", async function(ev) {
+    ev.preventDefault();
+    const submitBtn = el("createSubmitBtn");
+    submitBtn.disabled = true;
+    try {
+      const authMode = el("createAuthMode").value;
+      const payload = {
+        count: parseInt(el("createCount").value, 10),
+        start_port: parseInt(el("createStartPort").value, 10),
+        protocol: el("createProtocol").value,
+        auth_mode: authMode,
+        shared_user: authMode === "shared" ? (el("createSharedUser").value.trim() || null) : null,
+        shared_pass: authMode === "shared" ? (el("createSharedPass").value.trim() || null) : null,
+        replace_existing: el("createReplaceExisting").checked
+      };
+      const resp = await apiFetch("/api/proxies/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        throw new Error(data.error || "Không thể tạo proxy");
+      }
+      closeModal("createModal");
+      showToast("Đã tạo " + (data.created || []).length + " proxy (tổng " + data.total + ")", false);
+      await refreshAll();
+    } catch (err) {
+      showToast(err.message, true);
+    } finally {
+      submitBtn.disabled = false;
+    }
+  });
+
+  el("openPasswdBtn").addEventListener("click", function() {
+    if (state.proxies.length === 0) {
+      showToast("Chưa có proxy nào để đổi mật khẩu", true);
+      return;
+    }
+    const count = state.selectedPorts.size;
+    el("passwdTargetInfo").textContent = count > 0
+      ? ("Áp dụng cho " + count + " proxy đã chọn.")
+      : ("Áp dụng cho TẤT CẢ " + state.proxies.length + " proxy hiện có.");
+    openModal("passwdModal");
+  });
+
+  el("passwdRandomToggle").addEventListener("change", function() {
+    el("passwdCustomFields").classList.toggle("hidden", el("passwdRandomToggle").checked);
+  });
+
+  el("passwdForm").addEventListener("submit", async function(ev) {
+    ev.preventDefault();
+    const submitBtn = el("passwdSubmitBtn");
+    submitBtn.disabled = true;
+    try {
+      const randomPerProxy = el("passwdRandomToggle").checked;
+      const ports = state.selectedPorts.size > 0 ? Array.from(state.selectedPorts) : null;
+      const payload = {
+        ports: ports,
+        random_per_proxy: randomPerProxy,
+        username: randomPerProxy ? null : (el("passwdUser").value.trim() || null),
+        password: randomPerProxy ? null : (el("passwdPass").value.trim() || null)
+      };
+      const resp = await apiFetch("/api/proxies/passwd", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        throw new Error(data.error || "Cập nhật thông tin đăng nhập thất bại");
+      }
+      closeModal("passwdModal");
+      el("passwdUser").value = "";
+      el("passwdPass").value = "";
+      showToast("Đã cập nhật " + (data.updated || []).length + " proxy", false);
+      await refreshAll();
+    } catch (err) {
+      showToast(err.message, true);
+    } finally {
+      submitBtn.disabled = false;
+    }
+  });
+
+  el("confirmOkBtn").addEventListener("click", function() {
+    const cb = state.confirmCallback;
+    state.confirmCallback = null;
+    closeModal("confirmModal");
+    if (typeof cb === "function") {
+      cb();
+    }
+  });
+
+  document.querySelectorAll("[data-close-modal]").forEach(function(btn) {
+    btn.addEventListener("click", function() {
+      closeModal(btn.getAttribute("data-close-modal"));
+    });
+  });
+
+  el("searchInput").addEventListener("input", renderProxyTable);
+  el("protocolFilter").addEventListener("change", renderProxyTable);
+  el("statusFilter").addEventListener("change", renderProxyTable);
+
+  el("revealAllToggle").addEventListener("change", async function() {
+    state.revealAll = el("revealAllToggle").checked;
+    try {
+      await loadProxies();
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  });
+
+  el("selectAllCheckbox").addEventListener("change", function() {
+    const checked = el("selectAllCheckbox").checked;
+    const rows = getFilteredProxies();
+    for (let i = 0; i < rows.length; i++) {
+      if (checked) {
+        state.selectedPorts.add(rows[i].port);
+      } else {
+        state.selectedPorts.delete(rows[i].port);
+      }
+    }
+    renderProxyTable();
+  });
+
+  el("clearSelectionBtn").addEventListener("click", function() {
+    state.selectedPorts.clear();
+    renderProxyTable();
+  });
+
+  // Bootstrap: check if session cookie is already valid on reload.
+  (async function bootstrap() {
+    try {
+      const resp = await fetch("/api/status", { credentials: "same-origin" });
+      if (!resp.ok) {
+        showLoginView();
+        return;
+      }
+      const data = await resp.json();
+      state.authenticated = true;
+      state.username = data.username || "";
+      state.csrfToken = data.csrf_token || "";
+      renderStatusKpis(data);
+      showDashboardView();
+      await loadProxies();
+    } catch (_err) {
+      showLoginView();
+    }
+  })();
+})();
+</script>
+</body>
+</html>
