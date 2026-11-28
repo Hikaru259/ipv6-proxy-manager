@@ -48,6 +48,8 @@ curl -fsSL https://github.com/Hikaru259/ipv6-proxy-manager/releases/latest/downl
 
 #### 2.2. Cài từ Self-Hosted Server (`SCRIPT_BASE_URL` / `--base-url`)
 
+Lưu ý: `https://scripts.example.com` bên dưới chỉ là tên miền ví dụ — hãy thay bằng tên miền server tự host của bạn.
+
 ```bash
 curl -fsSL https://scripts.example.com/install.sh | sudo bash -s -- --base-url https://scripts.example.com
 ```
@@ -93,7 +95,11 @@ curl -fsSL http://scripts.example.com/install.sh | sudo bash -s -- \
 
 - **Cập nhật (`--update`)** — giữ nguyên `/etc/ipv6proxy/{config,state,ui_auth}.json` và tự động restart `ipv6proxy-ui.service` nếu Web UI đang chạy:
   ```bash
-  curl -fsSL https://scripts.example.com/install.sh | sudo bash -s -- --base-url https://scripts.example.com --update
+  # Cách 1: Cập nhật nhanh từ CLI (dùng URL đã lưu)
+  sudo ipv6proxy update
+
+  # Cách 2: Chạy trực tiếp từ GitHub Releases
+  curl -fsSL https://github.com/Hikaru259/ipv6-proxy-manager/releases/latest/download/install.sh | sudo bash -s -- --update
   ```
 - **Cài từ thư mục bundle cục bộ (`--local-bundle`)**:
   ```bash
@@ -283,6 +289,8 @@ curl -fsSL https://github.com/Hikaru259/ipv6-proxy-manager/releases/latest/downl
 
 #### 2.2. Install from a Self-Hosted Server (`SCRIPT_BASE_URL` / `--base-url`)
 
+Note: `https://scripts.example.com` below is an example placeholder — replace it with your own self-hosted server domain.
+
 ```bash
 curl -fsSL https://scripts.example.com/install.sh | sudo bash -s -- --lang en --base-url https://scripts.example.com
 # Or:
@@ -323,7 +331,11 @@ curl -fsSL http://scripts.example.com/install.sh | sudo bash -s -- \
 
 - **Update (`--update`)** — preserves `/etc/ipv6proxy/{config,state,ui_auth}.json` and automatically restarts `ipv6proxy-ui.service` if active:
   ```bash
-  curl -fsSL https://scripts.example.com/install.sh | sudo bash -s -- --lang en --base-url https://scripts.example.com --update
+  # Option 1: Update directly via CLI (uses saved base URL)
+  sudo ipv6proxy update
+
+  # Option 2: Run directly from GitHub Releases
+  curl -fsSL https://github.com/Hikaru259/ipv6-proxy-manager/releases/latest/download/install.sh | sudo bash -s -- --lang en --update
   ```
 - **Local bundle install (`--local-bundle`)**:
   ```bash
