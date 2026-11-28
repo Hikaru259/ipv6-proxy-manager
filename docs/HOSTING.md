@@ -40,26 +40,32 @@ sha256sum dist/manifest.sha256
 
 ### 2. Phương án A: Hosting trên GitHub
 
-#### A1. Public GitHub Repository (nhánh `dist/`)
+#### A1. Public GitHub Repository (Mặc định GitHub Releases / Tùy chọn nhánh `dist/`)
 
 Mặc định trong `install.sh`:
 ```bash
-SCRIPT_BASE_URL="${SCRIPT_BASE_URL:-https://raw.githubusercontent.com/<OWNER>/<REPO>/main/dist}"
+SCRIPT_BASE_URL="${SCRIPT_BASE_URL:-https://github.com/Hikaru259/ipv6-proxy-manager/releases/latest/download}"
 IPV6PROXY_LANG="${IPV6PROXY_LANG:-vi}"
 ```
 
-Cài đặt (mặc định Tiếng Việt `--lang vi`, hoặc thêm `--lang en` / `IPV6PROXY_LANG=en`):
+Cài đặt từ bản phát hành mới nhất trên GitHub Releases (mặc định Tiếng Việt `--lang vi`, hoặc thêm `--lang en` / `IPV6PROXY_LANG=en`):
 ```bash
-curl -fsSL https://raw.githubusercontent.com/<OWNER>/<REPO>/main/dist/install.sh | \
-  sudo bash -s -- --lang vi --base-url https://raw.githubusercontent.com/<OWNER>/<REPO>/main/dist
+curl -fsSL https://github.com/Hikaru259/ipv6-proxy-manager/releases/latest/download/install.sh | \
+  sudo bash -s -- --lang vi --base-url https://github.com/Hikaru259/ipv6-proxy-manager/releases/latest/download
 ```
 
-#### A2. GitHub Releases (Khuyên dùng cho bản gắn tag)
+Hoặc tùy chọn cài trực tiếp từ thư mục `dist/` trên nhánh `main`:
+```bash
+curl -fsSL https://raw.githubusercontent.com/Hikaru259/ipv6-proxy-manager/main/dist/install.sh | \
+  sudo bash -s -- --lang vi --base-url https://raw.githubusercontent.com/Hikaru259/ipv6-proxy-manager/main/dist
+```
+
+#### A2. GitHub Releases (Khuyên dùng cho bản gắn tag cố định)
 
 ```bash
-curl -fsSL https://github.com/<OWNER>/<REPO>/releases/download/<TAG>/install.sh | \
+curl -fsSL https://github.com/Hikaru259/ipv6-proxy-manager/releases/download/<TAG>/install.sh | \
   sudo SCRIPT_RELEASE_TAG="<TAG>" bash -s -- \
-    --base-url https://github.com/<OWNER>/<REPO>/releases/download/<TAG> \
+    --base-url https://github.com/Hikaru259/ipv6-proxy-manager/releases/download/<TAG> \
     --expected-manifest-sha256 <64-HEX-SHA256>
 ```
 
@@ -68,9 +74,9 @@ curl -fsSL https://github.com/<OWNER>/<REPO>/releases/download/<TAG>/install.sh 
 Tạo **fine-grained PAT** chỉ đọc `Contents` và truyền lúc chạy qua `SCRIPT_AUTH_TOKEN` hoặc `--token`:
 ```bash
 curl -fsSL -H "Authorization: Bearer <GITHUB_PAT>" \
-  https://raw.githubusercontent.com/<OWNER>/<REPO>/main/dist/install.sh | \
+  https://raw.githubusercontent.com/Hikaru259/ipv6-proxy-manager/main/dist/install.sh | \
   sudo SCRIPT_AUTH_TOKEN="<GITHUB_PAT>" bash -s -- \
-    --base-url https://raw.githubusercontent.com/<OWNER>/<REPO>/main/dist
+    --base-url https://raw.githubusercontent.com/Hikaru259/ipv6-proxy-manager/main/dist
 ```
 
 Khi cập nhật sau này:
@@ -164,23 +170,30 @@ sha256sum dist/manifest.sha256
 
 ### 2. Option A: Hosting on GitHub
 
-#### A1. Public GitHub Repository (Branch `dist/`)
+#### A1. Public GitHub Repository (Default GitHub Releases / Optional Branch `dist/`)
 
 By default, `install.sh` sets:
 
 ```bash
-SCRIPT_BASE_URL="${SCRIPT_BASE_URL:-https://raw.githubusercontent.com/<OWNER>/<REPO>/main/dist}"
+SCRIPT_BASE_URL="${SCRIPT_BASE_URL:-https://github.com/Hikaru259/ipv6-proxy-manager/releases/latest/download}"
 IPV6PROXY_LANG="${IPV6PROXY_LANG:-vi}"
 ```
 
-Install with English or Vietnamese output via `--lang <vi|en>` or `IPV6PROXY_LANG`:
+Install from the latest GitHub Release (with English or Vietnamese output via `--lang <vi|en>` or `IPV6PROXY_LANG`):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/<OWNER>/<REPO>/main/dist/install.sh | \
-  sudo bash -s -- --lang en --base-url https://raw.githubusercontent.com/<OWNER>/<REPO>/main/dist
+curl -fsSL https://github.com/Hikaru259/ipv6-proxy-manager/releases/latest/download/install.sh | \
+  sudo bash -s -- --lang en --base-url https://github.com/Hikaru259/ipv6-proxy-manager/releases/latest/download
 ```
 
-#### A2. GitHub Releases (Recommended for Tagged Versions)
+Or optionally install directly from the branch-hosted `dist/` directory on `main`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Hikaru259/ipv6-proxy-manager/main/dist/install.sh | \
+  sudo bash -s -- --lang en --base-url https://raw.githubusercontent.com/Hikaru259/ipv6-proxy-manager/main/dist
+```
+
+#### A2. GitHub Releases (Recommended for Pinned Tagged Versions)
 
 1. Tag your release and build `dist/`:
    ```bash
@@ -189,9 +202,9 @@ curl -fsSL https://raw.githubusercontent.com/<OWNER>/<REPO>/main/dist/install.sh
 2. Upload the 3 files from `dist/` (`install.sh`, `ipv6proxy-bundle.tar.gz`, `manifest.sha256`) as release assets on GitHub Releases for tag `<TAG>`.
 3. Install on an Ubuntu 22.04 / 24.04 VPS:
    ```bash
-   curl -fsSL https://github.com/<OWNER>/<REPO>/releases/download/<TAG>/install.sh | \
+   curl -fsSL https://github.com/Hikaru259/ipv6-proxy-manager/releases/download/<TAG>/install.sh | \
      sudo SCRIPT_RELEASE_TAG="<TAG>" IPV6PROXY_LANG=en bash -s -- \
-       --base-url https://github.com/<OWNER>/<REPO>/releases/download/<TAG> \
+       --base-url https://github.com/Hikaru259/ipv6-proxy-manager/releases/download/<TAG> \
        --expected-manifest-sha256 <64-HEX-SHA256>
    ```
 
@@ -201,10 +214,10 @@ Create a **fine-grained Personal Access Token** with read-only `Contents` access
 
 ```bash
 curl -fsSL -H "Authorization: Bearer <GITHUB_PAT>" \
-  https://raw.githubusercontent.com/<OWNER>/<REPO>/main/dist/install.sh | \
+  https://raw.githubusercontent.com/Hikaru259/ipv6-proxy-manager/main/dist/install.sh | \
   sudo SCRIPT_AUTH_TOKEN="<GITHUB_PAT>" bash -s -- \
     --lang en \
-    --base-url https://raw.githubusercontent.com/<OWNER>/<REPO>/main/dist
+    --base-url https://raw.githubusercontent.com/Hikaru259/ipv6-proxy-manager/main/dist
 ```
 
 For future upgrades via `ipv6proxy update`:

@@ -35,15 +35,15 @@ Công cụ quản lý **IPv6 HTTP / SOCKS5 Proxy** hiệu năng cao cho Ubuntu V
 #### 2.1. Cài từ GitHub Repo (mặc định Tiếng Việt `--lang vi`)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/<OWNER>/<REPO>/main/dist/install.sh | sudo bash
+curl -fsSL https://github.com/Hikaru259/ipv6-proxy-manager/releases/latest/download/install.sh | sudo bash
 ```
 
 Cài đặt với giao diện tiếng Anh (`--lang en` hoặc `IPV6PROXY_LANG=en`):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/<OWNER>/<REPO>/main/dist/install.sh | sudo bash -s -- --lang en
+curl -fsSL https://github.com/Hikaru259/ipv6-proxy-manager/releases/latest/download/install.sh | sudo bash -s -- --lang en
 # Hoặc qua biến môi trường:
-curl -fsSL https://raw.githubusercontent.com/<OWNER>/<REPO>/main/dist/install.sh | sudo IPV6PROXY_LANG=en bash
+curl -fsSL https://github.com/Hikaru259/ipv6-proxy-manager/releases/latest/download/install.sh | sudo IPV6PROXY_LANG=en bash
 ```
 
 #### 2.2. Cài từ Self-Hosted Server (`SCRIPT_BASE_URL` / `--base-url`)
@@ -273,12 +273,12 @@ High-performance **IPv6 HTTP / SOCKS5 Proxy Manager** for Ubuntu 22.04 / 24.04 V
 
 ```bash
 # Default Vietnamese:
-curl -fsSL https://raw.githubusercontent.com/<OWNER>/<REPO>/main/dist/install.sh | sudo bash
+curl -fsSL https://github.com/Hikaru259/ipv6-proxy-manager/releases/latest/download/install.sh | sudo bash
 
 # English:
-curl -fsSL https://raw.githubusercontent.com/<OWNER>/<REPO>/main/dist/install.sh | sudo bash -s -- --lang en
+curl -fsSL https://github.com/Hikaru259/ipv6-proxy-manager/releases/latest/download/install.sh | sudo bash -s -- --lang en
 # Or via environment variable:
-curl -fsSL https://raw.githubusercontent.com/<OWNER>/<REPO>/main/dist/install.sh | sudo IPV6PROXY_LANG=en bash
+curl -fsSL https://github.com/Hikaru259/ipv6-proxy-manager/releases/latest/download/install.sh | sudo IPV6PROXY_LANG=en bash
 ```
 
 #### 2.2. Install from a Self-Hosted Server (`SCRIPT_BASE_URL` / `--base-url`)

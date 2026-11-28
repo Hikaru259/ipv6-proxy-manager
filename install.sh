@@ -4,7 +4,7 @@ set -euo pipefail
 # ==============================================================================
 # User-configurable release defaults (1-line customization for self-hosting)
 # ==============================================================================
-SCRIPT_BASE_URL="${SCRIPT_BASE_URL:-https://raw.githubusercontent.com/<OWNER>/<REPO>/main/dist}"
+SCRIPT_BASE_URL="${SCRIPT_BASE_URL:-https://github.com/Hikaru259/ipv6-proxy-manager/releases/latest/download}"
 SCRIPT_RELEASE_TAG="${SCRIPT_RELEASE_TAG:-latest}"
 SCRIPT_AUTH_TOKEN="${SCRIPT_AUTH_TOKEN:-}"
 EXPECTED_MANIFEST_SHA256="${EXPECTED_MANIFEST_SHA256:-}"
