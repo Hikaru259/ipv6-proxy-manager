@@ -6,6 +6,7 @@
 <title>IPv6 Proxy Manager — Bảng điều khiển</title>
 <style>
   :root {
+    color-scheme: dark;
     --bg: #070b14;
     --surface: #0f172a;
     --surface-2: #152036;
@@ -187,6 +188,19 @@
     box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
   }
 
+  .input:disabled, .select:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .btn:focus-visible,
+  .lang-btn:focus-visible,
+  input[type="checkbox"]:focus-visible,
+  .ipv6-text:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
   .alert {
     padding: 10px 12px;
     border-radius: var(--radius-sm);
@@ -247,13 +261,13 @@
   }
 
   .btn-primary {
-    background: linear-gradient(135deg, #0ea5e9, #6366f1);
+    background: linear-gradient(135deg, #0369a1, #4338ca);
     border-color: transparent;
     color: #ffffff;
   }
 
   .btn-primary:hover:not(:disabled) {
-    background: linear-gradient(135deg, #38bdf8, #818cf8);
+    background: linear-gradient(135deg, #075985, #3730a3);
     border-color: transparent;
   }
 
@@ -312,7 +326,7 @@
   .app-shell {
     max-width: 1440px;
     margin: 0 auto;
-    padding: 20px 22px 44px;
+    padding: 20px 22px 84px;
   }
 
   .topbar {
@@ -401,6 +415,7 @@
     font-size: 22px;
     font-weight: 700;
     letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
     color: var(--text);
   }
 
@@ -524,6 +539,20 @@
     background: #0a101f;
   }
 
+  .toolbar-divider {
+    width: 1px;
+    height: 24px;
+    background: var(--border-strong);
+    flex-shrink: 0;
+  }
+
+  .quick-delete-wrap {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
   .quick-delete-group {
     display: inline-flex;
     align-items: center;
@@ -533,9 +562,14 @@
   }
 
   .quick-delete-input {
-    width: 245px;
+    width: 265px;
     padding: 7px 10px;
     font-size: 12.5px;
+  }
+
+  .inline-error {
+    font-size: 11.5px;
+    color: #fecdd3;
   }
 
   @media (max-width: 960px) {
@@ -590,6 +624,13 @@
     cursor: pointer;
   }
 
+  .checkbox-hit {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+
   /* Table */
   .table-wrap {
     width: 100%;
@@ -603,8 +644,12 @@
     min-width: 960px;
   }
 
+  table .mono {
+    font-size: 12px;
+  }
+
   thead th {
-    padding: 11px 12px;
+    padding: 10px 8px;
     font-size: 11.5px;
     font-weight: 700;
     text-transform: uppercase;
@@ -616,7 +661,7 @@
   }
 
   tbody td {
-    padding: 10px 12px;
+    padding: 10px 8px;
     border-bottom: 1px solid rgba(30, 41, 59, 0.7);
     vertical-align: middle;
   }
@@ -635,6 +680,16 @@
     gap: 6px;
   }
 
+  .ipv6-text,
+  .ipv6-observed {
+    display: inline-block;
+    max-width: 215px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: middle;
+    white-space: nowrap;
+  }
+
   .ipv6-text {
     cursor: pointer;
     border-radius: 4px;
@@ -651,7 +706,12 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+  }
+
+  .latency-cell {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
   }
 
   .error-hint {
@@ -687,17 +747,19 @@
     align-items: center;
     justify-content: center;
     padding: 18px;
+    overflow-y: auto;
     z-index: 60;
   }
 
   .modal {
     width: 100%;
-    max-width: 490px;
+    max-width: 540px;
+    max-height: calc(100vh - 36px);
+    overflow-y: auto;
     background: var(--surface);
     border: 1px solid var(--border-strong);
     border-radius: 14px;
     box-shadow: var(--shadow);
-    overflow: hidden;
   }
 
   .modal-header {
@@ -749,6 +811,7 @@
     gap: 8px;
     z-index: 80;
     max-width: 390px;
+    pointer-events: none;
   }
 
   .toast {
@@ -759,6 +822,7 @@
     color: var(--text);
     box-shadow: var(--shadow);
     font-size: 13px;
+    pointer-events: auto;
   }
 
   .toast-ok {
@@ -770,9 +834,95 @@
     border-color: rgba(244, 63, 94, 0.5);
     color: #fecdd3;
   }
+
+  @media (max-width: 720px) {
+    .toolbar-divider {
+      display: none;
+    }
+
+    .quick-delete-wrap {
+      width: 100%;
+    }
+
+    .quick-delete-group {
+      width: 100%;
+      flex-wrap: wrap;
+    }
+
+    .quick-delete-input {
+      width: 100%;
+      flex: 1 1 180px;
+    }
+
+    .btn, .btn-sm, .btn-xs {
+      min-height: 44px;
+      min-width: 44px;
+    }
+
+    .input, .select, .compact-select {
+      min-height: 44px;
+    }
+
+    .checkbox-label {
+      min-height: 44px;
+    }
+
+    .checkbox-hit {
+      min-width: 44px;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .filter-controls > * {
+      width: 100%;
+      max-width: none;
+    }
+
+    .lang-btn {
+      min-height: 44px;
+      min-width: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .btn-xs {
+      padding: 6px 10px;
+    }
+
+    input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .btn:active,
+    .btn:active:not(:disabled) {
+      transform: none;
+    }
+
+    .spinner {
+      animation-duration: 1.6s;
+    }
+
+    .input,
+    .select,
+    .lang-btn,
+    .btn,
+    .ipv6-text {
+      transition: none;
+    }
+  }
 </style>
 </head>
 <body>
+
+<main>
+<div id="offlineBanner" class="alert alert-warn hidden" role="status" style="max-width:1396px;width:calc(100% - 44px);margin:14px auto 0;" data-i18n="offlineBanner">Mất kết nối mạng. Vui lòng kiểm tra kết nối trước khi thao tác.</div>
 
 <div id="loginView" class="login-shell">
   <div class="login-lang-corner">
@@ -791,7 +941,7 @@
       </div>
     </div>
 
-    <div id="loginAlert" class="alert alert-error hidden"></div>
+    <div id="loginAlert" class="alert alert-error hidden" role="alert"></div>
 
     <form id="loginForm">
       <div class="field">
@@ -848,7 +998,7 @@
       <div class="kpi-label" data-i18n="kpiRamLabel">VPS RAM</div>
       <div class="kpi-value" id="kpiRamValue">-</div>
       <div class="progress-track"><div class="progress-fill" id="kpiRamBar"></div></div>
-      <div class="kpi-sub" id="kpiRamSub" data-i18n="kpiRamSubInit">Đang đọc /proc/meminfo</div>
+      <div class="kpi-sub" id="kpiRamSub" data-i18n="kpiRamSubInit">Đang đọc bộ nhớ VPS</div>
     </div>
 
     <div class="kpi-card">
@@ -877,34 +1027,39 @@
           <span id="checkSpinner" class="spinner hidden"></span>
           <span id="checkBtnLabel">Check All</span>
         </button>
+        <button id="cancelCheckBtn" class="btn btn-danger hidden" type="button" data-i18n="cancelCheckBtn">Hủy kiểm tra</button>
       </div>
       <div class="toolbar-group">
         <button id="exportTxtBtn" class="btn" type="button" data-i18n="exportTxtBtn" data-i18n-title="exportTxtTitle" title="Tải xuống file .txt định dạng IPv4:PORT:USER:PASS">Xuất .txt</button>
         <div class="copy-combo">
-          <select id="copyFormatSelect" class="select compact-select" data-i18n-title="copyFmtTitle" title="Chọn định dạng Copy">
+          <select id="copyFormatSelect" class="select compact-select" data-i18n-title="copyFmtTitle" data-i18n-aria-label="copyFmtTitle" aria-label="Chọn định dạng Copy" title="Chọn định dạng Copy">
             <option value="ipv6" selected data-i18n="copyFmtIpv6">IPv6</option>
             <option value="ipv6:port:user:pass" data-i18n="copyFmtIpv6Auth">[IPv6]:PORT:AUTH</option>
             <option value="ip:port:user:pass" data-i18n="copyFmtIpv4Auth">IPv4:PORT:AUTH</option>
           </select>
           <button id="copyAllBtn" class="btn btn-sm" type="button" data-i18n="copyAllBtn">Copy All IPv6</button>
         </div>
+        <span class="toolbar-divider" aria-hidden="true"></span>
         <button id="deleteSelectedBtn" class="btn btn-danger" type="button" data-i18n="deleteAll">Xóa tất cả</button>
-        <div class="quick-delete-group">
-          <input id="quickDeletePortInput" class="input quick-delete-input" type="text" data-i18n-placeholder="quickDeletePlaceholder" placeholder="Xóa nhanh port (vd: 10005, 10010-10015)">
-          <button id="quickDeletePortBtn" class="btn btn-danger" type="button" data-i18n="quickDeleteBtn">Xóa Port</button>
+        <div class="quick-delete-wrap">
+          <div class="quick-delete-group">
+            <input id="quickDeletePortInput" class="input quick-delete-input" type="text" data-i18n-placeholder="quickDeletePlaceholder" data-i18n-aria-label="quickDeleteAria" aria-label="Nhập port cần xóa nhanh" placeholder="Xóa port (vd: 10005, 10010-15)">
+            <button id="quickDeletePortBtn" class="btn btn-danger" type="button" data-i18n="quickDeleteBtn">Xóa Port</button>
+          </div>
+          <div id="quickDeleteError" class="inline-error hidden" role="alert"></div>
         </div>
       </div>
     </div>
 
     <div class="filter-bar">
       <div class="filter-controls">
-        <input id="searchInput" class="input search-input" type="search" data-i18n-placeholder="searchPlaceholder" placeholder="Tìm port, IPv6, user, exit IP...">
-        <select id="protocolFilter" class="select filter-select">
+        <input id="searchInput" class="input search-input" type="search" data-i18n-placeholder="searchPlaceholder" data-i18n-aria-label="searchAria" aria-label="Tìm kiếm proxy" placeholder="Tìm port, IPv6, user, exit IP...">
+        <select id="protocolFilter" class="select filter-select" data-i18n-aria-label="protocolFilterAria" aria-label="Lọc theo giao thức">
           <option value="all" data-i18n="protoAll">Giao thức: Tất cả</option>
           <option value="http">HTTP</option>
           <option value="socks5">SOCKS5</option>
         </select>
-        <select id="statusFilter" class="select filter-select">
+        <select id="statusFilter" class="select filter-select" data-i18n-aria-label="statusFilterAria" aria-label="Lọc theo trạng thái">
           <option value="all" data-i18n="statusAll">Trạng thái: Tất cả</option>
           <option value="pass">PASS</option>
           <option value="fail">FAIL</option>
@@ -925,7 +1080,7 @@
       <table>
         <thead>
           <tr>
-            <th style="width:38px;"><input id="selectAllCheckbox" type="checkbox" data-i18n-title="selectAllTitle" title="Chọn tất cả hiển thị"></th>
+            <th style="width:38px;"><label class="checkbox-hit"><input id="selectAllCheckbox" type="checkbox" data-i18n-title="selectAllTitle" data-i18n-aria-label="selectAllTitle" aria-label="Chọn tất cả hiển thị" title="Chọn tất cả hiển thị"></label></th>
             <th data-i18n="thPort">Port</th>
             <th data-i18n="thProto">Giao thức</th>
             <th data-i18n="thIpv6">IPv6 gán</th>
@@ -938,32 +1093,37 @@
         </thead>
         <tbody id="proxyTableBody"></tbody>
       </table>
+      <div id="tableLoadingState" class="empty-state hidden" role="status">
+        <span class="spinner" style="vertical-align:middle;margin-right:8px;"></span>
+        <span data-i18n="loadingProxies">Đang tải danh sách proxy...</span>
+      </div>
       <div id="emptyState" class="empty-state hidden">
-        <span data-i18n="emptyStatePrefix">Chưa có proxy nào phù hợp. Nhấn</span>
-        <strong data-i18n="openCreateBtn">+ Tạo mới IPv6</strong>
-        <span data-i18n="emptyStateSuffix">để khởi tạo.</span>
+        <div id="emptyStateMessage"></div>
+        <button id="emptyActionBtn" class="btn btn-sm btn-primary" type="button" style="margin-top:12px;"></button>
       </div>
     </div>
   </section>
 </div>
+</main>
 
 <!-- Create Proxies Modal -->
-<div id="createModal" class="modal-backdrop hidden">
+<div id="createModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="createModalTitle">
   <div class="modal">
     <div class="modal-header">
-      <h2 class="modal-title" data-i18n="createModalTitle">Tạo IPv6 Proxy mới</h2>
+      <h2 id="createModalTitle" class="modal-title" data-i18n="createModalTitle">Tạo IPv6 Proxy mới</h2>
       <button class="btn btn-sm" type="button" data-close-modal="createModal" data-i18n="btnClose">Đóng</button>
     </div>
     <form id="createForm">
       <div class="modal-body">
+        <div id="createAlert" class="alert alert-error hidden" role="alert"></div>
         <div class="modal-grid">
           <div class="field">
             <label for="createCount" data-i18n="createCountLabel">Số lượng Proxy</label>
-            <input id="createCount" class="input" type="number" min="1" max="2000" value="10" required>
+            <input id="createCount" class="input" type="number" inputmode="numeric" min="1" max="2000" value="10" required>
           </div>
           <div class="field">
             <label for="createStartPort" data-i18n="createStartPortLabel">Port bắt đầu</label>
-            <input id="createStartPort" class="input" type="number" min="1024" max="65535" value="10000" required>
+            <input id="createStartPort" class="input" type="number" inputmode="numeric" min="1024" max="65535" value="10000" required>
           </div>
         </div>
         <div class="modal-grid">
@@ -980,7 +1140,7 @@
             <select id="createAuthMode" class="select">
               <option value="random" data-i18n="authModeRandom">Ngẫu nhiên (mỗi proxy 1 user/pass)</option>
               <option value="shared" selected data-i18n="authModeShared">Dùng chung 1 user/pass</option>
-              <option value="none" data-i18n="authModeNone">Không cần Username / Password (No Auth)</option>
+              <option value="none" data-i18n="authModeNone">Không mật khẩu (No Auth)</option>
             </select>
           </div>
         </div>
@@ -994,7 +1154,7 @@
           </div>
           <div class="field">
             <label for="createSharedPass" data-i18n="createSharedPassLabel">Password (để trống = tự sinh)</label>
-            <input id="createSharedPass" class="input" type="text" data-i18n-placeholder="credPlaceholder" placeholder="3-64 ký tự [A-Za-z0-9_-]">
+            <input id="createSharedPass" class="input" type="password" autocomplete="new-password" data-i18n-placeholder="credPlaceholder" placeholder="3-64 ký tự [A-Za-z0-9_-]">
           </div>
         </div>
         <label class="checkbox-label">
@@ -1011,21 +1171,22 @@
 </div>
 
 <!-- Change Credentials Modal -->
-<div id="passwdModal" class="modal-backdrop hidden">
+<div id="passwdModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="passwdModalTitle">
   <div class="modal">
     <div class="modal-header">
-      <h2 class="modal-title" data-i18n="passwdModalTitle">Đổi xác thực Proxy (Auth / Password)</h2>
+      <h2 id="passwdModalTitle" class="modal-title" data-i18n="passwdModalTitle">Đổi xác thực Proxy (Auth / Password)</h2>
       <button class="btn btn-sm" type="button" data-close-modal="passwdModal" data-i18n="btnClose">Đóng</button>
     </div>
     <form id="passwdForm">
       <div class="modal-body">
+        <div id="passwdAlert" class="alert alert-error hidden" role="alert"></div>
         <div id="passwdTargetInfo" class="alert alert-info"></div>
         <div class="field">
           <label for="passwdAuthMode" data-i18n="passwdAuthModeLabel">Chế độ xác thực mới</label>
           <select id="passwdAuthMode" class="select">
             <option value="shared" data-i18n="authModeShared">Dùng chung 1 user/pass</option>
             <option value="random" data-i18n="authModeRandom">Ngẫu nhiên (mỗi proxy 1 user/pass)</option>
-            <option value="none" data-i18n="authModeNone">Không cần Username / Password (No Auth)</option>
+            <option value="none" data-i18n="authModeNone">Không mật khẩu (No Auth)</option>
           </select>
         </div>
         <div id="passwdNoAuthWarning" class="alert alert-warn hidden" data-i18n="noAuthWarning">
@@ -1038,7 +1199,7 @@
           </div>
           <div class="field">
             <label for="passwdPass" data-i18n="passwdPassLabel">Password mới (tùy chọn)</label>
-            <input id="passwdPass" class="input" type="text" data-i18n-placeholder="passwdKeepPlaceholder" placeholder="Giữ nguyên nếu bỏ trống">
+            <input id="passwdPass" class="input" type="password" autocomplete="new-password" data-i18n-placeholder="passwdKeepPlaceholder" placeholder="Giữ nguyên nếu bỏ trống">
           </div>
         </div>
       </div>
@@ -1051,7 +1212,7 @@
 </div>
 
 <!-- Confirm Modal -->
-<div id="confirmModal" class="modal-backdrop hidden">
+<div id="confirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
   <div class="modal">
     <div class="modal-header">
       <h2 id="confirmTitle" class="modal-title" data-i18n="confirmDefaultTitle">Xác nhận thao tác</h2>
@@ -1067,7 +1228,7 @@
   </div>
 </div>
 
-<div id="toastStack" class="toast-stack"></div>
+<div id="toastStack" class="toast-stack" role="status" aria-live="polite"></div>
 
 <script>
 (function() {
@@ -1090,12 +1251,14 @@
       loginErrNetwork: "Lỗi kết nối máy chủ: {err}",
       sessionExpired: "Phiên đăng nhập đã hết hạn",
 
+      offlineBanner: "Mất kết nối mạng. Vui lòng kiểm tra kết nối trước khi thao tác.",
       headerHostLoading: "Đang tải thông tin VPS...",
       headerHostFormat: "IP: {ip}  •  Interface: {iface}",
       unconfigured: "chưa cấu hình",
       headerAccountLabel: "Tài khoản:",
       headerModeLabel: "Mode:",
       refreshBtn: "Làm mới",
+      refreshing: "Đang tải...",
       logoutBtn: "Đăng xuất",
 
       kpiTotalLabel: "Tổng Proxy",
@@ -1105,9 +1268,9 @@
       kpiHealthPrompt: "Nhấn Check All để kiểm tra {total} proxy",
       kpiHealthSummary: "PASS: {pass} • FAIL: {fail} • TB: {avg}",
       kpiRamLabel: "VPS RAM",
-      kpiRamSubInit: "Đang đọc /proc/meminfo",
+      kpiRamSubInit: "Đang đọc bộ nhớ VPS",
       kpiRamUsed: "Đang dùng {pct}% (còn {avail} MB)",
-      kpiRamErr: "Không đọc được /proc/meminfo",
+      kpiRamErr: "Không đọc được bộ nhớ VPS",
       kpiSvcLabel: "Trạng thái Dịch vụ",
       svcUnknown: "{name}: không rõ",
       svcActive: "{name}: active",
@@ -1120,10 +1283,12 @@
       openCreateBtn: "+ Tạo mới IPv6",
       rotateAll: "Xoay tất cả",
       rotateSelected: "Xoay IPv6 ({count})",
+      rotating: "Đang xoay...",
       openPasswdBtn: "Đổi User/Pass",
       checkAll: "Check All",
       checkSelected: "Check Selected ({count})",
       checking: "Đang kiểm tra...",
+      cancelCheckBtn: "Hủy kiểm tra",
       exportTxtBtn: "Xuất .txt",
       exportTxtTitle: "Tải xuống file .txt định dạng IPv4:PORT:USER:PASS",
       copyFmtTitle: "Chọn định dạng Copy",
@@ -1133,17 +1298,23 @@
       copyAllBtn: "Copy All IPv6",
       deleteAll: "Xóa tất cả",
       deleteSelected: "Xóa ({count})",
-      quickDeletePlaceholder: "Xóa nhanh port (vd: 10005, 10010-10015)",
+      deleting: "Đang xóa...",
+      quickDeletePlaceholder: "Xóa port (vd: 10005, 10010-15)",
+      quickDeleteAria: "Nhập port cần xóa nhanh",
       quickDeleteBtn: "Xóa Port",
 
       searchPlaceholder: "Tìm port, IPv6, user, exit IP...",
+      searchAria: "Tìm kiếm proxy",
       protoAll: "Giao thức: Tất cả",
+      protocolFilterAria: "Lọc theo giao thức",
       statusAll: "Trạng thái: Tất cả",
+      statusFilterAria: "Lọc theo trạng thái",
       revealAllLabel: "Hiện toàn bộ mật khẩu",
       selectionLabel: "Đã chọn:",
       clearSelectionBtn: "Bỏ chọn",
 
       selectAllTitle: "Chọn tất cả hiển thị",
+      selectPortAria: "Chọn port {port}",
       thPort: "Port",
       thProto: "Giao thức",
       thIpv6: "IPv6 gán",
@@ -1158,11 +1329,15 @@
       btnCopy: "Copy",
       btnCopyIpv6: "Copy",
       copyIpv6Title: "Nhấn để copy địa chỉ IPv6",
+      copyIpv6Aria: "Copy địa chỉ IPv6 {ipv6}",
+      copyProxyAria: "Copy proxy port {port}",
       btnCheck: "Check",
       btnRotate: "Xoay",
       btnDelete: "Xóa",
-      emptyStatePrefix: "Chưa có proxy nào phù hợp. Nhấn",
-      emptyStateSuffix: "để khởi tạo.",
+      loadingProxies: "Đang tải danh sách proxy...",
+      emptyNoProxies: "Chưa có proxy nào. Nhấn nút bên dưới để khởi tạo proxy IPv6 đầu tiên.",
+      emptyFiltered: "Không có proxy nào phù hợp với bộ lọc hiện tại.",
+      emptyClearFiltersBtn: "Xóa bộ lọc",
 
       createModalTitle: "Tạo IPv6 Proxy mới",
       btnClose: "Đóng",
@@ -1174,7 +1349,7 @@
       createAuthModeLabel: "Chế độ xác thực",
       authModeRandom: "Ngẫu nhiên (mỗi proxy 1 user/pass)",
       authModeShared: "Dùng chung 1 user/pass",
-      authModeNone: "Không cần Username / Password (No Auth)",
+      authModeNone: "Không mật khẩu (No Auth)",
       noAuthWarning: "Cảnh báo: Proxy không mật khẩu cho phép bất kỳ ai biết IP:Port kết nối.",
       createSharedUserLabel: "Username (để trống = tự sinh)",
       createSharedPassLabel: "Password (để trống = tự sinh)",
@@ -1193,6 +1368,8 @@
 
       confirmDefaultTitle: "Xác nhận thao tác",
       confirmOkBtn: "Xác nhận",
+      confirmDeleteBtn: "Xóa",
+      confirmRotateBtn: "Xoay IPv6",
       confirmDeleteRowTitle: "Xóa Proxy Port {port}",
       confirmDeleteRowMsg: "Bạn có chắc chắn muốn xóa proxy port {port} ({ipv6})?",
       confirmRotateTitle: "Xoay địa chỉ IPv6",
@@ -1209,10 +1386,12 @@
       toastCopiedProxy: "Đã copy proxy port {port}",
       toastCopiedIpv6: "Đã copy IPv6: {ipv6}",
       toastCopyFailed: "Copy thất bại: {err}",
+      copyUnavailableErr: "Trình duyệt không hỗ trợ copy tự động",
       toastCopyEmpty: "Không có proxy nào để copy",
       toastCopiedAll: "Đã copy {count} dòng ({fmt})",
       toastExportErr: "Không thể xuất danh sách proxy",
       toastCheckDone: "Kiểm tra xong: {passed}/{total} PASS{lat}",
+      toastCheckCancelled: "Đã hủy kiểm tra proxy",
       toastCheckFail: "Kiểm tra proxy thất bại",
       toastRotateEmpty: "Không có proxy nào để xoay",
       toastRotateDone: "Đã xoay IPv6 cho {count} proxy",
@@ -1248,12 +1427,14 @@
       loginErrNetwork: "Server connection error: {err}",
       sessionExpired: "Session expired. Please sign in again.",
 
+      offlineBanner: "You are offline. Check your network connection before making changes.",
       headerHostLoading: "Loading VPS info...",
       headerHostFormat: "IP: {ip}  •  Interface: {iface}",
       unconfigured: "not configured",
       headerAccountLabel: "Account:",
       headerModeLabel: "Mode:",
       refreshBtn: "Refresh",
+      refreshing: "Refreshing...",
       logoutBtn: "Logout",
 
       kpiTotalLabel: "Total Proxies",
@@ -1263,9 +1444,9 @@
       kpiHealthPrompt: "Click Check All to test {total} proxies",
       kpiHealthSummary: "PASS: {pass} • FAIL: {fail} • Avg: {avg}",
       kpiRamLabel: "VPS RAM",
-      kpiRamSubInit: "Reading /proc/meminfo",
+      kpiRamSubInit: "Reading VPS memory",
       kpiRamUsed: "Using {pct}% ({avail} MB free)",
-      kpiRamErr: "Unable to read /proc/meminfo",
+      kpiRamErr: "Unable to read VPS memory",
       kpiSvcLabel: "Service Status",
       svcUnknown: "{name}: unknown",
       svcActive: "{name}: active",
@@ -1278,10 +1459,12 @@
       openCreateBtn: "+ Create IPv6",
       rotateAll: "Rotate All",
       rotateSelected: "Rotate IPv6 ({count})",
+      rotating: "Rotating...",
       openPasswdBtn: "Change Auth",
       checkAll: "Check All",
       checkSelected: "Check Selected ({count})",
       checking: "Checking...",
+      cancelCheckBtn: "Cancel Check",
       exportTxtBtn: "Export .txt",
       exportTxtTitle: "Download .txt file in IPv4:PORT:USER:PASS format",
       copyFmtTitle: "Select copy format",
@@ -1291,17 +1474,23 @@
       copyAllBtn: "Copy All IPv6",
       deleteAll: "Delete All",
       deleteSelected: "Delete ({count})",
-      quickDeletePlaceholder: "Quick delete port (e.g. 10005, 10010-10015)",
+      deleting: "Deleting...",
+      quickDeletePlaceholder: "Delete port (e.g. 10005, 10010-15)",
+      quickDeleteAria: "Ports to quick delete",
       quickDeleteBtn: "Delete Port",
 
       searchPlaceholder: "Search port, IPv6, user, exit IP...",
+      searchAria: "Search proxies",
       protoAll: "Protocol: All",
+      protocolFilterAria: "Filter by protocol",
       statusAll: "Status: All",
+      statusFilterAria: "Filter by status",
       revealAllLabel: "Show all passwords",
       selectionLabel: "Selected:",
       clearSelectionBtn: "Clear",
 
       selectAllTitle: "Select all visible",
+      selectPortAria: "Select port {port}",
       thPort: "Port",
       thProto: "Protocol",
       thIpv6: "Assigned IPv6",
@@ -1316,11 +1505,15 @@
       btnCopy: "Copy",
       btnCopyIpv6: "Copy",
       copyIpv6Title: "Click to copy IPv6 address",
+      copyIpv6Aria: "Copy IPv6 address {ipv6}",
+      copyProxyAria: "Copy proxy port {port}",
       btnCheck: "Check",
       btnRotate: "Rotate",
       btnDelete: "Delete",
-      emptyStatePrefix: "No matching proxies found. Click",
-      emptyStateSuffix: "to get started.",
+      loadingProxies: "Loading proxy list...",
+      emptyNoProxies: "No proxies yet. Click below to create your first IPv6 proxies.",
+      emptyFiltered: "No proxies match the current filters.",
+      emptyClearFiltersBtn: "Clear filters",
 
       createModalTitle: "Create New IPv6 Proxies",
       btnClose: "Close",
@@ -1332,7 +1525,7 @@
       createAuthModeLabel: "Authentication Mode",
       authModeRandom: "Random (unique per proxy)",
       authModeShared: "Shared username & password",
-      authModeNone: "No Username / Password (No Auth)",
+      authModeNone: "No Auth (no password)",
       noAuthWarning: "Warning: No-auth proxies allow anyone with the IP:Port to connect.",
       createSharedUserLabel: "Username (blank = auto-generate)",
       createSharedPassLabel: "Password (blank = auto-generate)",
@@ -1351,6 +1544,8 @@
 
       confirmDefaultTitle: "Confirm Action",
       confirmOkBtn: "Confirm",
+      confirmDeleteBtn: "Delete",
+      confirmRotateBtn: "Rotate",
       confirmDeleteRowTitle: "Delete Proxy Port {port}",
       confirmDeleteRowMsg: "Are you sure you want to delete proxy port {port} ({ipv6})?",
       confirmRotateTitle: "Rotate IPv6 Addresses",
@@ -1367,10 +1562,12 @@
       toastCopiedProxy: "Copied proxy port {port}",
       toastCopiedIpv6: "Copied IPv6: {ipv6}",
       toastCopyFailed: "Copy failed: {err}",
+      copyUnavailableErr: "Clipboard copy is not supported in this browser",
       toastCopyEmpty: "No proxies available to copy",
       toastCopiedAll: "Copied {count} entries ({fmt})",
       toastExportErr: "Failed to export proxy list",
       toastCheckDone: "Check complete: {passed}/{total} PASS{lat}",
+      toastCheckCancelled: "Proxy check cancelled",
       toastCheckFail: "Proxy check failed",
       toastRotateEmpty: "No proxies to rotate",
       toastRotateDone: "Rotated IPv6 for {count} proxies",
@@ -1421,11 +1618,19 @@
     checkResultsByPort: new Map(),
     lastCheckSummary: null,
     isChecking: false,
+    checkAbortController: null,
+    checkSpinnerTimer: null,
+    isLoadingProxies: false,
+    proxiesLoadError: "",
+    isRefreshing: false,
+    isRotating: false,
+    isDeleting: false,
     isLoggingIn: false,
     lockoutTimer: null,
     lockoutRemaining: 0,
     loginErrorMeta: null,
-    confirmCallback: null
+    confirmCallback: null,
+    modalStack: []
   };
 
   function el(id) {
@@ -1532,7 +1737,15 @@
       }
     });
 
+    document.querySelectorAll("[data-i18n-aria-label]").forEach(function(node) {
+      const key = node.getAttribute("data-i18n-aria-label");
+      if (key) {
+        node.setAttribute("aria-label", t(key));
+      }
+    });
+
     el("loginBtn").textContent = state.isLoggingIn ? t("loginBtnLoading") : t("loginBtn");
+    el("refreshBtn").textContent = state.isRefreshing ? t("refreshing") : t("refreshBtn");
     refreshLoginErrorText();
 
     if (state.statusData) {
@@ -1557,12 +1770,133 @@
     }, 4200);
   }
 
+  function setModalAlert(alertId, message) {
+    const box = el(alertId);
+    if (!box) {
+      return;
+    }
+    if (!message) {
+      box.classList.add("hidden");
+      box.textContent = "";
+      return;
+    }
+    box.textContent = message;
+    box.classList.remove("hidden");
+  }
+
+  function setQuickDeleteError(message) {
+    const box = el("quickDeleteError");
+    if (!box) {
+      return;
+    }
+    if (!message) {
+      box.classList.add("hidden");
+      box.textContent = "";
+      return;
+    }
+    box.textContent = message;
+    box.classList.remove("hidden");
+  }
+
+  function syncOnlineStatus() {
+    const banner = el("offlineBanner");
+    if (banner) {
+      banner.classList.toggle("hidden", navigator.onLine !== false);
+    }
+  }
+
+  function getModalFocusableElements(modalBackdrop) {
+    if (!modalBackdrop) {
+      return [];
+    }
+    const candidates = modalBackdrop.querySelectorAll(
+      'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    );
+    const visible = [];
+    for (let i = 0; i < candidates.length; i++) {
+      const node = candidates[i];
+      if (node.closest(".hidden")) {
+        continue;
+      }
+      const style = window.getComputedStyle(node);
+      if (style.display === "none" || style.visibility === "hidden") {
+        continue;
+      }
+      visible.push(node);
+    }
+    return visible;
+  }
+
+  function pickInitialModalFocus(modalBackdrop, focusables) {
+    const bodyControls = modalBackdrop.querySelectorAll(
+      ".modal-body input:not([disabled]):not([type='hidden']), .modal-body select:not([disabled]), .modal-body textarea:not([disabled])"
+    );
+    for (let i = 0; i < bodyControls.length; i++) {
+      if (focusables.indexOf(bodyControls[i]) !== -1) {
+        return bodyControls[i];
+      }
+    }
+    for (let i = 0; i < focusables.length; i++) {
+      const item = focusables[i];
+      if (!item.classList.contains("btn-danger") && item.closest(".modal-footer")) {
+        return item;
+      }
+    }
+    for (let i = 0; i < focusables.length; i++) {
+      if (!focusables[i].classList.contains("btn-danger")) {
+        return focusables[i];
+      }
+    }
+    return focusables[0] || null;
+  }
+
   function openModal(id) {
-    el(id).classList.remove("hidden");
+    const backdrop = el(id);
+    if (!backdrop) {
+      return;
+    }
+    const prevFocus = document.activeElement;
+    state.modalStack = state.modalStack.filter(function(entry) {
+      return entry.id !== id;
+    });
+    state.modalStack.push({ id: id, prevFocus: prevFocus });
+    backdrop.classList.remove("hidden");
+
+    const focusables = getModalFocusableElements(backdrop);
+    const target = pickInitialModalFocus(backdrop, focusables);
+    if (target && typeof target.focus === "function") {
+      target.focus();
+    }
   }
 
   function closeModal(id) {
-    el(id).classList.add("hidden");
+    const backdrop = el(id);
+    if (!backdrop) {
+      return;
+    }
+    backdrop.classList.add("hidden");
+    if (id === "confirmModal") {
+      state.confirmCallback = null;
+    }
+    let entry = null;
+    const nextStack = [];
+    for (let i = 0; i < state.modalStack.length; i++) {
+      if (state.modalStack[i].id === id) {
+        entry = state.modalStack[i];
+      } else {
+        nextStack.push(state.modalStack[i]);
+      }
+    }
+    state.modalStack = nextStack;
+    if (
+      entry &&
+      entry.prevFocus &&
+      typeof entry.prevFocus.focus === "function" &&
+      document.contains(entry.prevFocus) &&
+      !entry.prevFocus.closest(".hidden")
+    ) {
+      entry.prevFocus.focus();
+    }
   }
 
   function clearLockoutTimer() {
@@ -1610,14 +1944,26 @@
   }
 
   function showLoginView() {
+    if (state.checkSpinnerTimer !== null) {
+      window.clearTimeout(state.checkSpinnerTimer);
+      state.checkSpinnerTimer = null;
+    }
+    el("checkSpinner").classList.add("hidden");
     state.authenticated = false;
     state.csrfToken = "";
     state.proxies = [];
+    state.proxiesLoadError = "";
     state.statusData = null;
     state.selectedPorts.clear();
     state.revealedPorts.clear();
+    state.confirmCallback = null;
     el("dashboardView").classList.add("hidden");
     el("loginView").classList.remove("hidden");
+    const openModals = state.modalStack.slice();
+    for (let i = 0; i < openModals.length; i++) {
+      closeModal(openModals[i].id);
+    }
+    state.modalStack = [];
   }
 
   function showDashboardView() {
@@ -1786,6 +2132,7 @@
     summary.appendChild(strong);
 
     el("clearSelectionBtn").classList.toggle("hidden", count === 0);
+    el("cancelCheckBtn").classList.toggle("hidden", !state.isChecking);
     if (state.isChecking) {
       el("checkBtnLabel").textContent = t("checking");
     } else {
@@ -1793,22 +2140,63 @@
         ? t("checkSelected", { count: count })
         : t("checkAll");
     }
-    el("rotateSelectedBtn").textContent = count > 0
-      ? t("rotateSelected", { count: count })
-      : t("rotateAll");
-    el("deleteSelectedBtn").textContent = count > 0
-      ? t("deleteSelected", { count: count })
-      : t("deleteAll");
+
+    const rotateBtn = el("rotateSelectedBtn");
+    rotateBtn.disabled = state.isRotating || state.isDeleting;
+    rotateBtn.setAttribute("aria-busy", state.isRotating ? "true" : "false");
+    rotateBtn.textContent = state.isRotating
+      ? t("rotating")
+      : (count > 0 ? t("rotateSelected", { count: count }) : t("rotateAll"));
+
+    const deleteBtn = el("deleteSelectedBtn");
+    deleteBtn.disabled = state.isDeleting || state.isRotating;
+    deleteBtn.setAttribute("aria-busy", state.isDeleting ? "true" : "false");
+    deleteBtn.textContent = state.isDeleting
+      ? t("deleting")
+      : (count > 0 ? t("deleteSelected", { count: count }) : t("deleteAll"));
+
+    el("quickDeletePortBtn").disabled = state.isDeleting || state.isRotating;
   }
 
   function renderProxyTable() {
     const tbody = el("proxyTableBody");
+    const active = document.activeElement;
+    let restorePort = null;
+    let restoreRole = null;
+    if (active && tbody.contains(active)) {
+      restorePort = active.getAttribute("data-port");
+      restoreRole = active.getAttribute("data-focus-role");
+    }
     while (tbody.firstChild) {
       tbody.removeChild(tbody.firstChild);
     }
 
+    const showLoading = state.isLoadingProxies && state.proxies.length === 0;
+    el("tableLoadingState").classList.toggle("hidden", !showLoading);
+
     const rows = getFilteredProxies();
-    el("emptyState").classList.toggle("hidden", rows.length > 0);
+    const showEmpty = !showLoading && rows.length === 0;
+    el("emptyState").classList.toggle("hidden", !showEmpty);
+    if (showEmpty) {
+      const emptyMsg = el("emptyStateMessage");
+      const emptyBtn = el("emptyActionBtn");
+      if (state.proxiesLoadError && state.proxies.length === 0) {
+        emptyMsg.textContent = state.proxiesLoadError;
+        emptyBtn.textContent = t("refreshBtn");
+        emptyBtn.className = "btn btn-sm btn-primary";
+        emptyBtn.setAttribute("data-empty-action", "retry-load");
+      } else if (state.proxies.length === 0) {
+        emptyMsg.textContent = t("emptyNoProxies");
+        emptyBtn.textContent = t("openCreateBtn");
+        emptyBtn.className = "btn btn-sm btn-primary";
+        emptyBtn.setAttribute("data-empty-action", "create");
+      } else {
+        emptyMsg.textContent = t("emptyFiltered");
+        emptyBtn.textContent = t("emptyClearFiltersBtn");
+        emptyBtn.className = "btn btn-sm";
+        emptyBtn.setAttribute("data-empty-action", "clear-filters");
+      }
+    }
 
     let allFilteredSelected = rows.length > 0;
     for (let i = 0; i < rows.length; i++) {
@@ -1827,9 +2215,14 @@
 
       // 1. Checkbox
       const tdCheck = document.createElement("td");
+      const cbLabel = document.createElement("label");
+      cbLabel.className = "checkbox-hit";
       const cb = document.createElement("input");
       cb.type = "checkbox";
       cb.checked = state.selectedPorts.has(p.port);
+      cb.setAttribute("aria-label", t("selectPortAria", { port: p.port }));
+      cb.setAttribute("data-port", String(p.port));
+      cb.setAttribute("data-focus-role", "row-check");
       cb.addEventListener("change", function() {
         if (cb.checked) {
           state.selectedPorts.add(p.port);
@@ -1839,7 +2232,8 @@
         updateSelectionUi();
         renderProxyTable();
       });
-      tdCheck.appendChild(cb);
+      cbLabel.appendChild(cb);
+      tdCheck.appendChild(cbLabel);
       tr.appendChild(tdCheck);
 
       // 2. Port
@@ -1865,9 +2259,20 @@
       const ipv6Span = document.createElement("span");
       ipv6Span.className = "mono ipv6-text";
       ipv6Span.textContent = p.ipv6;
-      ipv6Span.title = t("copyIpv6Title");
+      ipv6Span.title = p.ipv6;
+      ipv6Span.tabIndex = 0;
+      ipv6Span.setAttribute("role", "button");
+      ipv6Span.setAttribute("aria-label", t("copyIpv6Aria", { ipv6: p.ipv6 }));
+      ipv6Span.setAttribute("data-port", String(p.port));
+      ipv6Span.setAttribute("data-focus-role", "ipv6-copy-text");
       ipv6Span.addEventListener("click", function() {
         copyIpv6Address(p.ipv6);
+      });
+      ipv6Span.addEventListener("keydown", function(ev) {
+        if (ev.key === "Enter" || ev.key === " ") {
+          ev.preventDefault();
+          copyIpv6Address(p.ipv6);
+        }
       });
       ipv6Wrap.appendChild(ipv6Span);
 
@@ -1876,6 +2281,9 @@
       copyIpv6Btn.className = "btn btn-xs";
       copyIpv6Btn.textContent = t("btnCopyIpv6");
       copyIpv6Btn.title = t("copyIpv6Title");
+      copyIpv6Btn.setAttribute("aria-label", t("copyIpv6Aria", { ipv6: p.ipv6 }));
+      copyIpv6Btn.setAttribute("data-port", String(p.port));
+      copyIpv6Btn.setAttribute("data-focus-role", "ipv6-copy-btn");
       copyIpv6Btn.addEventListener("click", function() {
         copyIpv6Address(p.ipv6);
       });
@@ -1906,6 +2314,8 @@
         eyeBtn.type = "button";
         eyeBtn.className = "btn btn-sm";
         eyeBtn.textContent = isRowRevealed ? t("btnHide") : t("btnShow");
+        eyeBtn.setAttribute("data-port", String(p.port));
+        eyeBtn.setAttribute("data-focus-role", "reveal-btn");
         eyeBtn.addEventListener("click", function() {
           toggleRevealRow(p.port);
         });
@@ -1916,6 +2326,9 @@
       copyRowBtn.type = "button";
       copyRowBtn.className = "btn btn-sm";
       copyRowBtn.textContent = t("btnCopy");
+      copyRowBtn.setAttribute("aria-label", t("copyProxyAria", { port: p.port }));
+      copyRowBtn.setAttribute("data-port", String(p.port));
+      copyRowBtn.setAttribute("data-focus-role", "copy-proxy-btn");
       copyRowBtn.addEventListener("click", function() {
         copySingleProxy(p);
       });
@@ -1952,12 +2365,20 @@
       // 7. Observed Exit IPv6
       const tdObs = document.createElement("td");
       tdObs.className = "mono";
-      tdObs.textContent = (checkRes && checkRes.observed_ipv6) ? checkRes.observed_ipv6 : "—";
+      if (checkRes && checkRes.observed_ipv6) {
+        const obsSpan = document.createElement("span");
+        obsSpan.className = "mono ipv6-observed";
+        obsSpan.textContent = checkRes.observed_ipv6;
+        obsSpan.title = checkRes.observed_ipv6;
+        tdObs.appendChild(obsSpan);
+      } else {
+        tdObs.textContent = "—";
+      }
       tr.appendChild(tdObs);
 
       // 8. Latency
       const tdLat = document.createElement("td");
-      tdLat.className = "mono";
+      tdLat.className = "mono latency-cell";
       tdLat.textContent = (checkRes && typeof checkRes.latency_ms === "number")
         ? (checkRes.latency_ms.toFixed(1) + " ms")
         : "—";
@@ -1973,6 +2394,8 @@
       rowCheckBtn.className = "btn btn-sm btn-success";
       rowCheckBtn.textContent = t("btnCheck");
       rowCheckBtn.disabled = state.isChecking;
+      rowCheckBtn.setAttribute("data-port", String(p.port));
+      rowCheckBtn.setAttribute("data-focus-role", "row-check-btn");
       rowCheckBtn.addEventListener("click", function() {
         runCheck([p.port]);
       });
@@ -1981,6 +2404,9 @@
       rowRotateBtn.type = "button";
       rowRotateBtn.className = "btn btn-sm";
       rowRotateBtn.textContent = t("btnRotate");
+      rowRotateBtn.disabled = state.isRotating || state.isDeleting;
+      rowRotateBtn.setAttribute("data-port", String(p.port));
+      rowRotateBtn.setAttribute("data-focus-role", "row-rotate-btn");
       rowRotateBtn.addEventListener("click", function() {
         rotatePorts([p.port]);
       });
@@ -1989,11 +2415,15 @@
       rowDeleteBtn.type = "button";
       rowDeleteBtn.className = "btn btn-sm btn-danger";
       rowDeleteBtn.textContent = t("btnDelete");
+      rowDeleteBtn.disabled = state.isDeleting || state.isRotating;
+      rowDeleteBtn.setAttribute("data-port", String(p.port));
+      rowDeleteBtn.setAttribute("data-focus-role", "row-delete-btn");
       rowDeleteBtn.addEventListener("click", function() {
         askConfirm(
           t("confirmDeleteRowTitle", { port: p.port }),
           t("confirmDeleteRowMsg", { port: p.port, ipv6: p.ipv6 }),
-          function() { deletePorts([p.port]); }
+          function() { deletePorts([p.port]); },
+          { confirmLabel: t("confirmDeleteBtn"), danger: true }
         );
       });
 
@@ -2008,6 +2438,22 @@
 
     updateSelectionUi();
     renderHealthKpi();
+
+    if (restorePort && restoreRole) {
+      const candidates = tbody.querySelectorAll("[data-port][data-focus-role]");
+      for (let i = 0; i < candidates.length; i++) {
+        const cand = candidates[i];
+        if (
+          cand.getAttribute("data-port") === restorePort &&
+          cand.getAttribute("data-focus-role") === restoreRole &&
+          !cand.disabled &&
+          typeof cand.focus === "function"
+        ) {
+          cand.focus({ preventScroll: true });
+          break;
+        }
+      }
+    }
   }
 
   async function loadStatus() {
@@ -2024,29 +2470,41 @@
   }
 
   async function loadProxies() {
-    const needReveal = state.revealAll || state.revealedPorts.size > 0;
-    const url = needReveal ? "/api/proxies?reveal=1" : "/api/proxies";
-    const resp = await apiFetch(url);
-    const data = await resp.json();
-    if (!resp.ok) {
-      throw new Error(data.error || t("toastProxiesLoadFail"));
+    state.isLoadingProxies = true;
+    state.proxiesLoadError = "";
+    if (state.proxies.length === 0) {
+      renderProxyTable();
     }
-    state.proxies = data.proxies || [];
-    state.publicIpv4 = data.public_ipv4 || "";
-    state.host = data.host || "127.0.0.1";
+    try {
+      const needReveal = state.revealAll || state.revealedPorts.size > 0;
+      const url = needReveal ? "/api/proxies?reveal=1" : "/api/proxies";
+      const resp = await apiFetch(url);
+      const data = await resp.json();
+      if (!resp.ok) {
+        throw new Error(data.error || t("toastProxiesLoadFail"));
+      }
+      state.proxies = data.proxies || [];
+      state.publicIpv4 = data.public_ipv4 || "";
+      state.host = data.host || "127.0.0.1";
 
-    const activePortSet = new Set(state.proxies.map(function(p) { return p.port; }));
-    for (const port of Array.from(state.selectedPorts)) {
-      if (!activePortSet.has(port)) {
-        state.selectedPorts.delete(port);
+      const activePortSet = new Set(state.proxies.map(function(p) { return p.port; }));
+      for (const port of Array.from(state.selectedPorts)) {
+        if (!activePortSet.has(port)) {
+          state.selectedPorts.delete(port);
+        }
       }
-    }
-    for (const port of Array.from(state.checkResultsByPort.keys())) {
-      if (!activePortSet.has(port)) {
-        state.checkResultsByPort.delete(port);
+      for (const port of Array.from(state.checkResultsByPort.keys())) {
+        if (!activePortSet.has(port)) {
+          state.checkResultsByPort.delete(port);
+        }
       }
+    } catch (err) {
+      state.proxiesLoadError = (err && err.message) ? err.message : t("toastProxiesLoadFail");
+      throw err;
+    } finally {
+      state.isLoadingProxies = false;
+      renderProxyTable();
     }
-    renderProxyTable();
   }
 
   async function refreshAll() {
@@ -2073,17 +2531,29 @@
 
   async function copyText(text) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(text);
-      return;
+      try {
+        await navigator.clipboard.writeText(text);
+        return;
+      } catch (_clipErr) {
+        // Fallback to execCommand below when Clipboard API is unavailable.
+      }
     }
     const ta = document.createElement("textarea");
     ta.value = text;
+    ta.setAttribute("readonly", "");
     ta.style.position = "fixed";
     ta.style.left = "-9999px";
     document.body.appendChild(ta);
     ta.select();
-    document.execCommand("copy");
-    document.body.removeChild(ta);
+    let ok = false;
+    try {
+      ok = document.execCommand("copy");
+    } finally {
+      document.body.removeChild(ta);
+    }
+    if (!ok) {
+      throw new Error(t("copyUnavailableErr"));
+    }
   }
 
   async function copyIpv6Address(ipv6) {
@@ -2211,8 +2681,44 @@
     }
   }
 
-  function exportTxt() {
-    window.location.href = "/api/proxies/export?fmt=ip:port:user:pass";
+  async function exportTxt() {
+    const btn = el("exportTxtBtn");
+    btn.disabled = true;
+    try {
+      const resp = await apiFetch("/api/proxies/export?fmt=ip:port:user:pass");
+      if (!resp.ok) {
+        let errMsg = t("toastExportErr");
+        try {
+          const errData = await resp.json();
+          if (errData && errData.error) {
+            errMsg = errData.error;
+          }
+        } catch (_e) {
+          // Ignore non-JSON error body.
+        }
+        throw new Error(errMsg);
+      }
+      const blob = await resp.blob();
+      if (blob.size === 0) {
+        showToast(t("toastCopyEmpty"), true);
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.setAttribute("href", url);
+      a.download = "ipv6-proxies.txt";
+      a.style.display = "none";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.setTimeout(function() {
+        URL.revokeObjectURL(url);
+      }, 1000);
+    } catch (err) {
+      showToast(err.message || t("toastExportErr"), true);
+    } finally {
+      btn.disabled = false;
+    }
   }
 
   async function runCheck(portsOverride) {
@@ -2223,9 +2729,21 @@
       ? portsOverride
       : (state.selectedPorts.size > 0 ? Array.from(state.selectedPorts) : null);
 
+    const controller = new AbortController();
+    state.checkAbortController = controller;
     state.isChecking = true;
     el("checkBtn").disabled = true;
-    el("checkSpinner").classList.remove("hidden");
+    el("checkSpinner").classList.add("hidden");
+    if (state.checkSpinnerTimer !== null) {
+      window.clearTimeout(state.checkSpinnerTimer);
+    }
+    state.checkSpinnerTimer = window.setTimeout(function() {
+      state.checkSpinnerTimer = null;
+      if (state.isChecking) {
+        el("checkSpinner").classList.remove("hidden");
+      }
+    }, 1000);
+    el("cancelCheckBtn").classList.remove("hidden");
     el("checkBtnLabel").textContent = t("checking");
     renderProxyTable();
 
@@ -2233,7 +2751,8 @@
       const resp = await apiFetch("/api/proxies/check", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ports: ports })
+        body: JSON.stringify({ ports: ports }),
+        signal: controller.signal
       });
       const data = await resp.json();
       if (!resp.ok) {
@@ -2244,24 +2763,42 @@
         state.checkResultsByPort.set(results[i].port, results[i]);
       }
       state.lastCheckSummary = data;
+      const totalCount = data.total ?? results.length;
+      const passedCount = data.passed ?? results.filter(function(r) { return Boolean(r.ok); }).length;
+      const failedCount = data.failed ?? Math.max(0, totalCount - passedCount);
       const latSuffix = data.avg_latency_ms !== null && data.avg_latency_ms !== undefined
         ? (" (" + data.avg_latency_ms + " ms)")
         : "";
       showToast(
-        t("toastCheckDone", { passed: data.passed, total: data.total, lat: latSuffix }),
-        data.failed > 0
+        t("toastCheckDone", { passed: passedCount, total: totalCount, lat: latSuffix }),
+        failedCount > 0
       );
     } catch (err) {
-      showToast(err.message, true);
+      if (err && err.name === "AbortError") {
+        showToast(t("toastCheckCancelled"), false);
+      } else {
+        showToast(err.message, true);
+      }
     } finally {
+      if (state.checkSpinnerTimer !== null) {
+        window.clearTimeout(state.checkSpinnerTimer);
+        state.checkSpinnerTimer = null;
+      }
+      state.checkAbortController = null;
       state.isChecking = false;
       el("checkBtn").disabled = false;
       el("checkSpinner").classList.add("hidden");
+      el("cancelCheckBtn").classList.add("hidden");
       renderProxyTable();
     }
   }
 
   async function rotatePorts(ports) {
+    if (state.isRotating || state.isDeleting) {
+      return;
+    }
+    state.isRotating = true;
+    renderProxyTable();
     try {
       const resp = await apiFetch("/api/proxies/rotate", {
         method: "POST",
@@ -2280,10 +2817,18 @@
       await refreshAll();
     } catch (err) {
       showToast(err.message, true);
+    } finally {
+      state.isRotating = false;
+      renderProxyTable();
     }
   }
 
   async function deletePorts(ports) {
+    if (state.isDeleting || state.isRotating) {
+      return false;
+    }
+    state.isDeleting = true;
+    renderProxyTable();
     try {
       const resp = await apiFetch("/api/proxies/delete", {
         method: "POST",
@@ -2305,6 +2850,9 @@
     } catch (err) {
       showToast(err.message, true);
       return false;
+    } finally {
+      state.isDeleting = false;
+      renderProxyTable();
     }
   }
 
@@ -2373,10 +2921,12 @@
   }
 
   function handleQuickDelete() {
+    setQuickDeleteError("");
     const input = el("quickDeletePortInput");
     const parsed = parsePortSpec(input.value);
     if (!parsed.ok) {
-      showToast(parsed.error, true);
+      setQuickDeleteError(parsed.error);
+      input.focus();
       return;
     }
 
@@ -2393,7 +2943,8 @@
     }
 
     if (foundPorts.length === 0) {
-      showToast(t("qdErrNotFound", { ports: formatPortListPreview(missingPorts, 10) }), true);
+      setQuickDeleteError(t("qdErrNotFound", { ports: formatPortListPreview(missingPorts, 10) }));
+      input.focus();
       return;
     }
 
@@ -2412,8 +2963,9 @@
       const ok = await deletePorts(foundPorts);
       if (ok) {
         input.value = "";
+        setQuickDeleteError("");
       }
-    });
+    }, { confirmLabel: t("confirmDeleteBtn"), danger: true });
   }
 
   function computeNextFreePort() {
@@ -2447,16 +2999,26 @@
 
   function openCreateModal() {
     const hasProxies = state.proxies.length > 0;
+    setModalAlert("createAlert", "");
     el("createStartPort").value = String(computeNextFreePort());
     el("createCount").value = hasProxies ? "1" : "10";
+    el("createProtocol").value = "http";
+    el("createAuthMode").value = "shared";
+    el("createSharedUser").value = "";
+    el("createSharedPass").value = "";
     el("createReplaceExisting").checked = false;
     syncCreateAuthUi();
     openModal("createModal");
   }
 
-  function askConfirm(title, message, onConfirm) {
+  function askConfirm(title, message, onConfirm, opts) {
+    const options = Object.assign({ danger: true }, opts || {});
     el("confirmTitle").textContent = title;
     el("confirmMessage").textContent = message;
+    const okBtn = el("confirmOkBtn");
+    okBtn.textContent = options.confirmLabel || t("confirmOkBtn");
+    okBtn.classList.toggle("btn-danger", options.danger !== false);
+    okBtn.classList.toggle("btn-primary", options.danger === false);
     state.confirmCallback = onConfirm;
     openModal("confirmModal");
   }
@@ -2494,6 +3056,10 @@
         setLoginError(data.error || t("loginErrTooMany"), retrySec);
         return;
       }
+      if (resp.status === 401) {
+        setLoginError("", null, "loginErrInvalid");
+        return;
+      }
       if (!resp.ok) {
         if (data.error) {
           setLoginError(data.error);
@@ -2507,7 +3073,22 @@
       state.csrfToken = data.csrf_token || "";
       el("loginPassword").value = "";
       showDashboardView();
-      await refreshAll();
+      try {
+        await loadStatus();
+      } catch (statusErr) {
+        if (state.authenticated) {
+          showToast((statusErr && statusErr.message) || t("toastStatusLoadFail"), true);
+        }
+      }
+      if (state.authenticated) {
+        try {
+          await loadProxies();
+        } catch (proxyErr) {
+          if (state.authenticated) {
+            showToast((proxyErr && proxyErr.message) || t("toastProxiesLoadFail"), true);
+          }
+        }
+      }
     } catch (err) {
       setLoginError("", null, "loginErrNetwork", { err: err.message });
     } finally {
@@ -2527,16 +3108,35 @@
   });
 
   el("refreshBtn").addEventListener("click", async function() {
+    if (state.isRefreshing) {
+      return;
+    }
+    const btn = el("refreshBtn");
+    state.isRefreshing = true;
+    btn.disabled = true;
+    btn.setAttribute("aria-busy", "true");
+    btn.textContent = t("refreshing");
     try {
       await refreshAll();
       showToast(t("toastRefreshed"), false);
     } catch (err) {
       showToast(err.message, true);
+    } finally {
+      state.isRefreshing = false;
+      btn.disabled = false;
+      btn.setAttribute("aria-busy", "false");
+      btn.textContent = t("refreshBtn");
     }
   });
 
   el("checkBtn").addEventListener("click", function() {
     runCheck(null);
+  });
+
+  el("cancelCheckBtn").addEventListener("click", function() {
+    if (state.checkAbortController) {
+      state.checkAbortController.abort();
+    }
   });
 
   el("rotateSelectedBtn").addEventListener("click", function() {
@@ -2550,7 +3150,7 @@
       : t("confirmRotateAll", { count: state.proxies.length });
     askConfirm(t("confirmRotateTitle"), msg, function() {
       rotatePorts(selected);
-    });
+    }, { confirmLabel: t("confirmRotateBtn"), danger: false });
   });
 
   el("deleteSelectedBtn").addEventListener("click", function() {
@@ -2564,14 +3164,35 @@
       : t("confirmDeleteAll", { count: state.proxies.length });
     askConfirm(t("confirmDeleteTitle"), msg, function() {
       deletePorts(selected);
-    });
+    }, { confirmLabel: t("confirmDeleteBtn"), danger: true });
   });
 
   el("quickDeletePortBtn").addEventListener("click", handleQuickDelete);
+  el("quickDeletePortInput").addEventListener("input", function() {
+    setQuickDeleteError("");
+  });
   el("quickDeletePortInput").addEventListener("keydown", function(ev) {
     if (ev.key === "Enter") {
       ev.preventDefault();
       handleQuickDelete();
+    }
+  });
+
+  el("emptyActionBtn").addEventListener("click", function() {
+    const action = el("emptyActionBtn").getAttribute("data-empty-action");
+    if (action === "clear-filters") {
+      el("searchInput").value = "";
+      el("protocolFilter").value = "all";
+      el("statusFilter").value = "all";
+      renderProxyTable();
+    } else if (action === "retry-load") {
+      loadProxies().catch(function(err) {
+        if (state.authenticated) {
+          showToast((err && err.message) || t("toastProxiesLoadFail"), true);
+        }
+      });
+    } else {
+      openCreateModal();
     }
   });
 
@@ -2584,6 +3205,7 @@
   el("createForm").addEventListener("submit", async function(ev) {
     ev.preventDefault();
     const submitBtn = el("createSubmitBtn");
+    setModalAlert("createAlert", "");
     submitBtn.disabled = true;
     try {
       const authMode = el("createAuthMode").value;
@@ -2609,7 +3231,7 @@
       showToast(t("toastCreateDone", { count: (data.created || []).length, total: data.total }), false);
       await refreshAll();
     } catch (err) {
-      showToast(err.message, true);
+      setModalAlert("createAlert", err.message);
     } finally {
       submitBtn.disabled = false;
     }
@@ -2620,6 +3242,10 @@
       showToast(t("toastPasswdEmpty"), true);
       return;
     }
+    setModalAlert("passwdAlert", "");
+    el("passwdAuthMode").value = "shared";
+    el("passwdUser").value = "";
+    el("passwdPass").value = "";
     updatePasswdTargetInfo();
     syncPasswdAuthUi();
     openModal("passwdModal");
@@ -2630,6 +3256,7 @@
   el("passwdForm").addEventListener("submit", async function(ev) {
     ev.preventDefault();
     const submitBtn = el("passwdSubmitBtn");
+    setModalAlert("passwdAlert", "");
     submitBtn.disabled = true;
     try {
       const authMode = el("passwdAuthMode").value;
@@ -2657,11 +3284,49 @@
       showToast(t("toastPasswdDone", { count: (data.updated || []).length }), false);
       await refreshAll();
     } catch (err) {
-      showToast(err.message, true);
+      setModalAlert("passwdAlert", err.message);
     } finally {
       submitBtn.disabled = false;
     }
   });
+
+  document.addEventListener("keydown", function(ev) {
+    if (state.modalStack.length === 0) {
+      return;
+    }
+    const topId = state.modalStack[state.modalStack.length - 1].id;
+    const modalBackdrop = el(topId);
+    if (!modalBackdrop || modalBackdrop.classList.contains("hidden")) {
+      return;
+    }
+    if (ev.key === "Escape") {
+      ev.preventDefault();
+      closeModal(topId);
+      return;
+    }
+    if (ev.key === "Tab") {
+      const focusables = getModalFocusableElements(modalBackdrop);
+      if (focusables.length === 0) {
+        ev.preventDefault();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (ev.shiftKey) {
+        if (document.activeElement === first || !modalBackdrop.contains(document.activeElement)) {
+          ev.preventDefault();
+          last.focus();
+        }
+      } else if (document.activeElement === last || !modalBackdrop.contains(document.activeElement)) {
+        ev.preventDefault();
+        first.focus();
+      }
+    }
+  });
+
+  window.addEventListener("online", syncOnlineStatus);
+  window.addEventListener("offline", syncOnlineStatus);
+  syncOnlineStatus();
 
   el("confirmOkBtn").addEventListener("click", function() {
     const cb = state.confirmCallback;
@@ -2714,6 +3379,7 @@
 
   // Bootstrap: check if session cookie is already valid on reload.
   (async function bootstrap() {
+    let statusLoaded = false;
     try {
       const resp = await fetch("/api/status", { credentials: "same-origin" });
       if (!resp.ok) {
@@ -2726,9 +3392,19 @@
       state.csrfToken = data.csrf_token || "";
       renderStatusKpis(data);
       showDashboardView();
-      await loadProxies();
+      statusLoaded = true;
     } catch (_err) {
       showLoginView();
+      return;
+    }
+    if (statusLoaded && state.authenticated) {
+      try {
+        await loadProxies();
+      } catch (proxyErr) {
+        if (state.authenticated) {
+          showToast((proxyErr && proxyErr.message) || t("toastProxiesLoadFail"), true);
+        }
+      }
     }
   })();
 })();
