@@ -227,6 +227,12 @@
     color: #fde68a;
   }
 
+  .alert-success {
+    background: var(--green-bg);
+    border-color: rgba(16, 185, 129, 0.38);
+    color: #a7f3d0;
+  }
+
   /* Buttons */
   .btn {
     display: inline-flex;
@@ -301,6 +307,24 @@
     padding: 2px 7px;
     font-size: 11px;
     border-radius: 5px;
+  }
+
+  .btn-ghost {
+    background: transparent;
+    border-color: transparent;
+    color: #7dd3fc;
+    font-weight: 500;
+  }
+
+  .btn-ghost:hover:not(:disabled) {
+    background: rgba(56, 189, 248, 0.08);
+    border-color: rgba(56, 189, 248, 0.25);
+    color: #bae6fd;
+  }
+
+  .login-forgot-btn {
+    margin-top: 10px;
+    font-size: 13px;
   }
 
   .btn-full {
@@ -795,10 +819,117 @@
   .modal-footer {
     display: flex;
     justify-content: flex-end;
+    flex-wrap: wrap;
     gap: 8px;
     padding: 14px 18px;
     border-top: 1px solid var(--border);
     background: rgba(10, 16, 31, 0.45);
+  }
+
+  .modal-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+  }
+
+  .modal-actions-split {
+    justify-content: space-between;
+  }
+
+  .modal-actions-group {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .tab-bar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    padding: 4px;
+    margin-bottom: 16px;
+    background: #0a101f;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+  }
+
+  .tab-btn {
+    min-height: 40px;
+    padding: 8px 12px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .tab-btn:hover:not(.active) {
+    color: var(--text);
+    background: rgba(255, 255, 255, 0.04);
+  }
+
+  .tab-btn.active {
+    background: var(--accent-bg);
+    border-color: rgba(56, 189, 248, 0.45);
+    color: #7dd3fc;
+  }
+
+  .tab-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .status-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+    padding: 9px 12px;
+    background: rgba(10, 16, 31, 0.55);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 12.5px;
+    color: var(--text-muted);
+  }
+
+  .cmd-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 9px 12px;
+    margin: 10px 0 0;
+    background: #0a101f;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+  }
+
+  .cmd-box code {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    color: #7dd3fc;
+    word-break: break-all;
+  }
+
+  .step-switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
   }
 
   /* Toast */
@@ -893,6 +1024,10 @@
       padding: 6px 10px;
     }
 
+    .tab-btn {
+      min-height: 44px;
+    }
+
     input[type="checkbox"] {
       width: 20px;
       height: 20px;
@@ -913,6 +1048,7 @@
     .select,
     .lang-btn,
     .btn,
+    .tab-btn,
     .ipv6-text {
       transition: none;
     }
@@ -941,6 +1077,7 @@
       </div>
     </div>
 
+    <div id="loginSuccess" class="alert alert-success hidden" role="status"></div>
     <div id="loginAlert" class="alert alert-error hidden" role="alert"></div>
 
     <form id="loginForm">
@@ -954,6 +1091,7 @@
       </div>
       <button id="loginBtn" class="btn btn-primary btn-full" type="submit" data-i18n="loginBtn">Đăng nhập</button>
     </form>
+    <button id="openForgotBtn" class="btn btn-ghost btn-full login-forgot-btn" type="button" data-i18n="forgotLink">Quên mật khẩu?</button>
   </div>
 </div>
 
@@ -974,6 +1112,7 @@
         <button class="lang-btn" type="button" data-lang="en">EN</button>
       </div>
       <button id="refreshBtn" class="btn" type="button" data-i18n="refreshBtn">Làm mới</button>
+      <button id="openAccountBtn" class="btn" type="button" data-i18n="accountBtn">Tài khoản</button>
       <button id="logoutBtn" class="btn btn-danger" type="button" data-i18n="logoutBtn">Đăng xuất</button>
     </div>
   </header>
@@ -1228,6 +1367,181 @@
   </div>
 </div>
 
+<!-- Forgot Password Modal -->
+<div id="forgotModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="forgotModalTitle">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="forgotModalTitle" class="modal-title" data-i18n="forgotModalTitle">Khôi phục mật khẩu</h2>
+      <button class="btn btn-sm" type="button" data-close-modal="forgotModal" data-i18n="btnClose">Đóng</button>
+    </div>
+    <div class="modal-body">
+      <div id="forgotAlert" class="alert alert-error hidden" role="alert"></div>
+      <div id="forgotSuccess" class="alert alert-success hidden" role="status"></div>
+
+      <div id="forgotLoadingState" class="empty-state hidden" role="status" style="padding:28px 12px;">
+        <span class="spinner" style="vertical-align:middle;margin-right:8px;"></span>
+        <span data-i18n="forgotLoading">Đang kiểm tra cấu hình khôi phục...</span>
+      </div>
+
+      <div id="forgotNotConfiguredBox" class="hidden">
+        <div class="alert alert-info" style="margin-bottom:0;">
+          <div style="font-weight:700;margin-bottom:6px;" data-i18n="forgotNotConfiguredTitle">Email khôi phục (SMTP) chưa được cấu hình trên VPS này.</div>
+          <div data-i18n="forgotNotConfiguredHint">Bạn có thể đặt lại mật khẩu qua SSH bằng lệnh sau, hoặc đăng nhập và cấu hình Email khôi phục trong mục Tài khoản:</div>
+          <div class="cmd-box">
+            <code id="cliResetCmdText">sudo ipv6proxy ui set-password</code>
+            <button id="copyCliResetCmdBtn" class="btn btn-sm" type="button" data-i18n="copyCmdBtn">Copy lệnh</button>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button class="btn" type="button" data-close-modal="forgotModal" data-i18n="btnClose">Đóng</button>
+        </div>
+      </div>
+
+      <div id="forgotStepsBox" class="hidden">
+        <form id="forgotStep1Form">
+          <div class="field">
+            <label for="forgotEmail" data-i18n="forgotEmailLabel">Email khôi phục</label>
+            <input id="forgotEmail" class="input" type="email" autocomplete="email" required data-i18n-placeholder="forgotEmailPlaceholder" placeholder="admin@example.com">
+          </div>
+          <div class="step-switch-row">
+            <button id="forgotGoStep2Btn" class="btn btn-sm btn-ghost" type="button" data-i18n="forgotAlreadyHaveCode">Đã có mã xác nhận? Nhập mã</button>
+          </div>
+          <div class="modal-actions">
+            <button class="btn" type="button" data-close-modal="forgotModal" data-i18n="btnCancel">Hủy</button>
+            <button id="forgotSendCodeBtn" class="btn btn-primary" type="submit" data-i18n="forgotSendCodeBtn">Gửi mã xác nhận</button>
+          </div>
+        </form>
+
+        <form id="forgotStep2Form" class="hidden">
+          <div class="field">
+            <label for="resetCodeInput" data-i18n="resetCodeLabel">Mã xác nhận</label>
+            <input id="resetCodeInput" class="input mono" type="text" autocomplete="one-time-code" spellcheck="false" required data-i18n-placeholder="resetCodePlaceholder" placeholder="XXXX-XXXX">
+          </div>
+          <div class="field">
+            <label for="resetNewPass" data-i18n="resetNewPassLabel">Mật khẩu mới (tối thiểu 10 ký tự)</label>
+            <input id="resetNewPass" class="input" type="password" autocomplete="new-password" minlength="10" required placeholder="••••••••••">
+          </div>
+          <div class="field">
+            <label for="resetConfirmPass" data-i18n="resetConfirmPassLabel">Xác nhận mật khẩu mới</label>
+            <input id="resetConfirmPass" class="input" type="password" autocomplete="new-password" minlength="10" required placeholder="••••••••••">
+          </div>
+          <div class="step-switch-row">
+            <button id="forgotBackStep1Btn" class="btn btn-sm btn-ghost" type="button" data-i18n="forgotBackToStep1">← Gửi lại mã mới</button>
+          </div>
+          <div class="modal-actions">
+            <button class="btn" type="button" data-close-modal="forgotModal" data-i18n="btnCancel">Hủy</button>
+            <button id="resetSubmitBtn" class="btn btn-primary" type="submit" data-i18n="resetSubmitBtn">Đặt lại mật khẩu</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Account & Web Security Modal -->
+<div id="accountModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="accountModalTitle">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="accountModalTitle" class="modal-title" data-i18n="accountModalTitle">Tài khoản &amp; Bảo mật Web</h2>
+      <button class="btn btn-sm" type="button" data-close-modal="accountModal" data-i18n="btnClose">Đóng</button>
+    </div>
+    <div class="modal-body">
+      <div class="tab-bar" role="tablist">
+        <button id="tabAccountPassword" class="tab-btn active" type="button" role="tab" aria-selected="true" aria-controls="panelAccountPassword" data-i18n="tabAccountPassword">Đổi mật khẩu Web</button>
+        <button id="tabAccountRecovery" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panelAccountRecovery" data-i18n="tabAccountRecovery">Email khôi phục (SMTP)</button>
+      </div>
+
+      <div id="accountAlert" class="alert alert-error hidden" role="alert"></div>
+      <div id="accountSuccess" class="alert alert-success hidden" role="status"></div>
+
+      <div id="panelAccountPassword" role="tabpanel" aria-labelledby="tabAccountPassword">
+        <form id="accountPasswordForm">
+          <div class="field">
+            <label for="accCurrentPass" data-i18n="accCurrentPassLabel">Mật khẩu hiện tại</label>
+            <input id="accCurrentPass" class="input" type="password" autocomplete="current-password" required placeholder="••••••••••">
+          </div>
+          <div class="field">
+            <label for="accNewUsername" data-i18n="accNewUsernameLabel">Tên đăng nhập</label>
+            <input id="accNewUsername" class="input" type="text" autocomplete="username" required placeholder="admin">
+          </div>
+          <div class="modal-grid">
+            <div class="field">
+              <label for="accNewPass" data-i18n="accNewPassLabel">Mật khẩu mới (tối thiểu 10 ký tự)</label>
+              <input id="accNewPass" class="input" type="password" autocomplete="new-password" minlength="10" required placeholder="••••••••••">
+            </div>
+            <div class="field">
+              <label for="accConfirmPass" data-i18n="accConfirmPassLabel">Xác nhận mật khẩu mới</label>
+              <input id="accConfirmPass" class="input" type="password" autocomplete="new-password" minlength="10" required placeholder="••••••••••">
+            </div>
+          </div>
+          <div class="modal-actions">
+            <button class="btn" type="button" data-close-modal="accountModal" data-i18n="btnCancel">Hủy</button>
+            <button id="accPasswordSubmitBtn" class="btn btn-primary" type="submit" data-i18n="accPasswordSubmitBtn">Cập nhật mật khẩu</button>
+          </div>
+        </form>
+      </div>
+
+      <div id="panelAccountRecovery" class="hidden" role="tabpanel" aria-labelledby="tabAccountRecovery">
+        <div class="status-row">
+          <span data-i18n="recoveryStatusLabel">Trạng thái cấu hình:</span>
+          <span id="recoveryStatusBadge" class="badge badge-unchecked" data-i18n="recoveryNotConfigured">Chưa cấu hình</span>
+        </div>
+
+        <form id="accountRecoveryForm">
+          <div class="field">
+            <label for="recEmail" data-i18n="recEmailLabel">Email nhận mã khôi phục</label>
+            <input id="recEmail" class="input" type="email" autocomplete="email" required data-i18n-placeholder="forgotEmailPlaceholder" placeholder="admin@example.com">
+          </div>
+          <div class="modal-grid">
+            <div class="field">
+              <label for="recSmtpHost" data-i18n="recSmtpHostLabel">SMTP Host</label>
+              <input id="recSmtpHost" class="input" type="text" required placeholder="smtp.gmail.com">
+            </div>
+            <div class="field">
+              <label for="recSmtpPort" data-i18n="recSmtpPortLabel">SMTP Port</label>
+              <input id="recSmtpPort" class="input" type="number" inputmode="numeric" min="1" max="65535" value="587" required>
+            </div>
+          </div>
+          <div class="modal-grid">
+            <div class="field">
+              <label for="recSmtpSecurity" data-i18n="recSmtpSecurityLabel">Bảo mật kết nối</label>
+              <select id="recSmtpSecurity" class="select">
+                <option value="starttls" data-i18n="smtpSecStarttls">STARTTLS (587)</option>
+                <option value="ssl" data-i18n="smtpSecSsl">SSL/TLS (465)</option>
+                <option value="none" data-i18n="smtpSecNone">Không mã hóa (None)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="recFromEmail" data-i18n="recFromEmailLabel">Email gửi (tùy chọn)</label>
+              <input id="recFromEmail" class="input" type="email" placeholder="noreply@example.com">
+            </div>
+          </div>
+          <div class="modal-grid">
+            <div class="field">
+              <label for="recSmtpUser" data-i18n="recSmtpUserLabel">Tài khoản SMTP</label>
+              <input id="recSmtpUser" class="input" type="text" autocomplete="username" placeholder="user@gmail.com">
+            </div>
+            <div class="field">
+              <label for="recSmtpPass" data-i18n="recSmtpPassLabel">Mật khẩu SMTP / App Password</label>
+              <input id="recSmtpPass" class="input" type="password" autocomplete="new-password" data-i18n-placeholder="recPassPlaceholder" placeholder="Nhập mật khẩu SMTP / App Password">
+            </div>
+          </div>
+          <div class="alert alert-info" style="margin-bottom:0;" data-i18n="recGmailTip">
+            Gợi ý Gmail: bật Xác minh 2 bước, tạo App Password và dùng smtp.gmail.com, port 587 (STARTTLS).
+          </div>
+          <div class="modal-actions modal-actions-split">
+            <button id="recClearBtn" class="btn btn-danger hidden" type="button" data-i18n="recClearBtn">Xóa cấu hình</button>
+            <div class="modal-actions-group" style="margin-left:auto;">
+              <button id="recTestBtn" class="btn" type="button" disabled data-i18n="recTestBtn">Gửi email test</button>
+              <button id="recSaveBtn" class="btn btn-primary" type="submit" data-i18n="recSaveBtn">Lưu cấu hình</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div id="toastStack" class="toast-stack" role="status" aria-live="polite"></div>
 
 <script>
@@ -1411,7 +1725,83 @@
       qdErrSyntax: "Cú pháp port không hợp lệ: \"{token}\". Chỉ hỗ trợ port 1024-65535 hoặc dải a-b.",
       qdErrRange: "Dải port không hợp lệ: \"{token}\" (port đầu phải <= port cuối).",
       qdErrTooMany: "Số lượng port vượt quá giới hạn tối đa (5000).",
-      qdErrNotFound: "Không tìm thấy proxy nào ở port: {ports}"
+      qdErrNotFound: "Không tìm thấy proxy nào ở port: {ports}",
+
+      forgotLink: "Quên mật khẩu?",
+      loginResetSuccess: "Đặt lại mật khẩu thành công. Hãy đăng nhập bằng mật khẩu mới.",
+      forgotModalTitle: "Khôi phục mật khẩu",
+      forgotLoading: "Đang kiểm tra cấu hình khôi phục...",
+      forgotStatusErr: "Không thể kiểm tra trạng thái khôi phục. Vui lòng thử lại.",
+      forgotNotConfiguredTitle: "Email khôi phục (SMTP) chưa được cấu hình trên VPS này.",
+      forgotNotConfiguredHint: "Bạn có thể đặt lại mật khẩu qua SSH bằng lệnh sau, hoặc đăng nhập và cấu hình Email khôi phục trong mục Tài khoản:",
+      copyCmdBtn: "Copy lệnh",
+      toastCopiedCmd: "Đã copy lệnh SSH",
+      forgotEmailLabel: "Email khôi phục",
+      forgotEmailPlaceholder: "admin@example.com",
+      forgotEmailRequired: "Vui lòng nhập email khôi phục.",
+      forgotSendCodeBtn: "Gửi mã xác nhận",
+      forgotSendingBtn: "Đang gửi...",
+      forgotCodeSentMsg: "Nếu email khớp, mã xác nhận (hiệu lực 15 phút) đã được gửi tới hộp thư của bạn.",
+      forgotSendFail: "Không thể gửi mã xác nhận",
+      forgotRateLimit: "Vui lòng đợi {sec} giây trước khi thử lại.",
+      forgotAlreadyHaveCode: "Đã có mã xác nhận? Nhập mã",
+      forgotBackToStep1: "← Gửi lại mã mới",
+      resetCodeLabel: "Mã xác nhận",
+      resetCodePlaceholder: "XXXX-XXXX",
+      resetCodeRequired: "Vui lòng nhập mã xác nhận.",
+      resetNewPassLabel: "Mật khẩu mới (tối thiểu 10 ký tự)",
+      resetConfirmPassLabel: "Xác nhận mật khẩu mới",
+      resetSubmitBtn: "Đặt lại mật khẩu",
+      resetSubmittingBtn: "Đang đặt lại...",
+      resetPasswordFail: "Không thể đặt lại mật khẩu",
+      passMinLengthErr: "Mật khẩu mới phải có ít nhất 10 ký tự.",
+      passMismatchErr: "Mật khẩu xác nhận không khớp.",
+
+      accountBtn: "Tài khoản",
+      accountModalTitle: "Tài khoản & Bảo mật Web",
+      tabAccountPassword: "Đổi mật khẩu Web",
+      tabAccountRecovery: "Email khôi phục (SMTP)",
+      accCurrentPassLabel: "Mật khẩu hiện tại",
+      accNewUsernameLabel: "Tên đăng nhập",
+      accNewPassLabel: "Mật khẩu mới (tối thiểu 10 ký tự)",
+      accConfirmPassLabel: "Xác nhận mật khẩu mới",
+      accPasswordSubmitBtn: "Cập nhật mật khẩu",
+      accPasswordUpdatingBtn: "Đang cập nhật...",
+      accPasswordUpdated: "Đã cập nhật thông tin đăng nhập Web.",
+      accPasswordFail: "Không thể cập nhật mật khẩu Web",
+      accCurrentPassRequired: "Vui lòng nhập mật khẩu hiện tại.",
+      accUsernameRequired: "Tên đăng nhập không được để trống.",
+
+      recoveryStatusLabel: "Trạng thái cấu hình:",
+      recoveryConfigured: "Đã cấu hình",
+      recoveryNotConfigured: "Chưa cấu hình",
+      recEmailLabel: "Email nhận mã khôi phục",
+      recSmtpHostLabel: "SMTP Host",
+      recSmtpPortLabel: "SMTP Port",
+      recSmtpSecurityLabel: "Bảo mật kết nối",
+      smtpSecStarttls: "STARTTLS (587)",
+      smtpSecSsl: "SSL/TLS (465)",
+      smtpSecNone: "Không mã hóa (None)",
+      recFromEmailLabel: "Email gửi (tùy chọn)",
+      recSmtpUserLabel: "Tài khoản SMTP",
+      recSmtpPassLabel: "Mật khẩu SMTP / App Password",
+      recPassPlaceholder: "Nhập mật khẩu SMTP / App Password",
+      recPassKeepPlaceholder: "Đã lưu (để trống để giữ nguyên)",
+      recGmailTip: "Gợi ý Gmail: bật Xác minh 2 bước, tạo App Password và dùng smtp.gmail.com, port 587 (STARTTLS).",
+      recSaveBtn: "Lưu cấu hình",
+      recSavingBtn: "Đang lưu...",
+      recTestBtn: "Gửi email test",
+      recTestingBtn: "Đang gửi...",
+      recClearBtn: "Xóa cấu hình",
+      recLoadFail: "Không thể tải cấu hình email khôi phục",
+      recSavedSuccess: "Đã lưu cấu hình email khôi phục.",
+      recSaveFail: "Không thể lưu cấu hình email khôi phục",
+      recTestSuccess: "Đã gửi email kiểm tra tới {to}.",
+      recTestFail: "Gửi email kiểm tra thất bại",
+      confirmClearRecoveryTitle: "Xóa cấu hình Email khôi phục",
+      confirmClearRecoveryMsg: "Bạn có chắc muốn xóa toàn bộ cấu hình SMTP và email khôi phục? Tính năng Quên mật khẩu qua email sẽ bị tắt.",
+      recClearedSuccess: "Đã xóa cấu hình email khôi phục.",
+      recClearFail: "Không thể xóa cấu hình email khôi phục"
     },
     en: {
       pageTitle: "IPv6 Proxy Manager — Dashboard",
@@ -1587,7 +1977,83 @@
       qdErrSyntax: "Invalid port syntax: \"{token}\". Use ports 1024-65535 or ranges a-b.",
       qdErrRange: "Invalid port range: \"{token}\" (start must be <= end).",
       qdErrTooMany: "Too many ports specified (max 5000).",
-      qdErrNotFound: "No existing proxies found on port(s): {ports}"
+      qdErrNotFound: "No existing proxies found on port(s): {ports}",
+
+      forgotLink: "Forgot password?",
+      loginResetSuccess: "Password reset successful. Please sign in with your new password.",
+      forgotModalTitle: "Reset Password",
+      forgotLoading: "Checking recovery configuration...",
+      forgotStatusErr: "Unable to check recovery status. Please try again.",
+      forgotNotConfiguredTitle: "Recovery email (SMTP) is not configured on this VPS.",
+      forgotNotConfiguredHint: "You can reset the password via SSH with the command below, or sign in and configure Recovery Email under Account:",
+      copyCmdBtn: "Copy command",
+      toastCopiedCmd: "Copied SSH command",
+      forgotEmailLabel: "Recovery Email",
+      forgotEmailPlaceholder: "admin@example.com",
+      forgotEmailRequired: "Please enter your recovery email.",
+      forgotSendCodeBtn: "Send Reset Code",
+      forgotSendingBtn: "Sending...",
+      forgotCodeSentMsg: "If the email matches, a reset code (valid for 15 minutes) has been sent to your inbox.",
+      forgotSendFail: "Failed to send reset code",
+      forgotRateLimit: "Please wait {sec}s before trying again.",
+      forgotAlreadyHaveCode: "Already have a code? Enter it",
+      forgotBackToStep1: "← Request a new code",
+      resetCodeLabel: "Reset Code",
+      resetCodePlaceholder: "XXXX-XXXX",
+      resetCodeRequired: "Please enter the reset code.",
+      resetNewPassLabel: "New Password (min 10 chars)",
+      resetConfirmPassLabel: "Confirm New Password",
+      resetSubmitBtn: "Reset Password",
+      resetSubmittingBtn: "Resetting...",
+      resetPasswordFail: "Failed to reset password",
+      passMinLengthErr: "New password must be at least 10 characters.",
+      passMismatchErr: "Passwords do not match.",
+
+      accountBtn: "Account",
+      accountModalTitle: "Account & Web Security",
+      tabAccountPassword: "Web Password",
+      tabAccountRecovery: "Recovery Email (SMTP)",
+      accCurrentPassLabel: "Current Password",
+      accNewUsernameLabel: "Username",
+      accNewPassLabel: "New Password (min 10 chars)",
+      accConfirmPassLabel: "Confirm New Password",
+      accPasswordSubmitBtn: "Update Password",
+      accPasswordUpdatingBtn: "Updating...",
+      accPasswordUpdated: "Web account credentials updated.",
+      accPasswordFail: "Failed to update Web password",
+      accCurrentPassRequired: "Please enter your current password.",
+      accUsernameRequired: "Username is required.",
+
+      recoveryStatusLabel: "Configuration status:",
+      recoveryConfigured: "Configured",
+      recoveryNotConfigured: "Not configured",
+      recEmailLabel: "Recovery Email",
+      recSmtpHostLabel: "SMTP Host",
+      recSmtpPortLabel: "SMTP Port",
+      recSmtpSecurityLabel: "Security",
+      smtpSecStarttls: "STARTTLS (587)",
+      smtpSecSsl: "SSL/TLS (465)",
+      smtpSecNone: "None (unencrypted)",
+      recFromEmailLabel: "From Email (optional)",
+      recSmtpUserLabel: "SMTP Username",
+      recSmtpPassLabel: "SMTP Password / App Password",
+      recPassPlaceholder: "Enter SMTP / App Password",
+      recPassKeepPlaceholder: "Saved (leave blank to keep)",
+      recGmailTip: "Gmail tip: enable 2-Step Verification, create an App Password, and use smtp.gmail.com, port 587 (STARTTLS).",
+      recSaveBtn: "Save Settings",
+      recSavingBtn: "Saving...",
+      recTestBtn: "Send Test Email",
+      recTestingBtn: "Sending...",
+      recClearBtn: "Clear",
+      recLoadFail: "Failed to load recovery email settings",
+      recSavedSuccess: "Recovery email settings saved.",
+      recSaveFail: "Failed to save recovery settings",
+      recTestSuccess: "Test email sent to {to}.",
+      recTestFail: "Failed to send test email",
+      confirmClearRecoveryTitle: "Clear Recovery Email Settings",
+      confirmClearRecoveryMsg: "Are you sure you want to remove all SMTP and recovery email settings? Email password recovery will be disabled.",
+      recClearedSuccess: "Recovery email settings cleared.",
+      recClearFail: "Failed to clear recovery settings"
     }
   };
 
@@ -1630,6 +2096,10 @@
     lockoutRemaining: 0,
     loginErrorMeta: null,
     confirmCallback: null,
+    recoveryConfigured: false,
+    recoveryHasSmtpPass: false,
+    accountTab: "password",
+    forgotStep: 1,
     modalStack: []
   };
 
@@ -1755,6 +2225,7 @@
     updatePasswdTargetInfo();
     syncCreateAuthUi();
     syncPasswdAuthUi();
+    syncRecoveryStatusUi();
   }
 
   function showToast(message, isError) {
@@ -1957,6 +2428,12 @@
     state.selectedPorts.clear();
     state.revealedPorts.clear();
     state.confirmCallback = null;
+    state.recoveryConfigured = false;
+    state.recoveryHasSmtpPass = false;
+    el("accCurrentPass").value = "";
+    el("accNewPass").value = "";
+    el("accConfirmPass").value = "";
+    el("recSmtpPass").value = "";
     el("dashboardView").classList.add("hidden");
     el("loginView").classList.remove("hidden");
     const openModals = state.modalStack.slice();
@@ -1968,6 +2445,7 @@
 
   function showDashboardView() {
     setLoginError("");
+    setModalAlert("loginSuccess", "");
     el("loginView").classList.add("hidden");
     el("dashboardView").classList.remove("hidden");
   }
@@ -3023,6 +3501,123 @@
     openModal("confirmModal");
   }
 
+  function showForgotStep(step) {
+    state.forgotStep = step === 2 ? 2 : 1;
+    el("forgotStep1Form").classList.toggle("hidden", state.forgotStep !== 1);
+    el("forgotStep2Form").classList.toggle("hidden", state.forgotStep !== 2);
+  }
+
+  async function openForgotModal() {
+    setModalAlert("forgotAlert", "");
+    setModalAlert("forgotSuccess", "");
+    el("forgotEmail").value = "";
+    el("resetCodeInput").value = "";
+    el("resetNewPass").value = "";
+    el("resetConfirmPass").value = "";
+    el("forgotLoadingState").classList.remove("hidden");
+    el("forgotNotConfiguredBox").classList.add("hidden");
+    el("forgotStepsBox").classList.add("hidden");
+    showForgotStep(1);
+    openModal("forgotModal");
+
+    try {
+      const resp = await fetch("/api/auth/recovery-status", { credentials: "same-origin" });
+      const data = await resp.json().catch(function() { return {}; });
+      if (!resp.ok) {
+        throw new Error(data.error || t("forgotStatusErr"));
+      }
+      el("forgotLoadingState").classList.add("hidden");
+      if (data.recovery_configured) {
+        el("forgotStepsBox").classList.remove("hidden");
+        if (!el("forgotModal").classList.contains("hidden")) {
+          el("forgotEmail").focus();
+        }
+      } else {
+        el("forgotNotConfiguredBox").classList.remove("hidden");
+        if (!el("forgotModal").classList.contains("hidden")) {
+          el("copyCliResetCmdBtn").focus();
+        }
+      }
+    } catch (err) {
+      el("forgotLoadingState").classList.add("hidden");
+      setModalAlert("forgotAlert", (err && err.message) ? err.message : t("forgotStatusErr"));
+    }
+  }
+
+  function switchAccountTab(tabName) {
+    const isPwd = tabName !== "recovery";
+    state.accountTab = isPwd ? "password" : "recovery";
+    el("tabAccountPassword").classList.toggle("active", isPwd);
+    el("tabAccountPassword").setAttribute("aria-selected", isPwd ? "true" : "false");
+    el("tabAccountRecovery").classList.toggle("active", !isPwd);
+    el("tabAccountRecovery").setAttribute("aria-selected", !isPwd ? "true" : "false");
+    el("panelAccountPassword").classList.toggle("hidden", !isPwd);
+    el("panelAccountRecovery").classList.toggle("hidden", isPwd);
+    setModalAlert("accountAlert", "");
+    setModalAlert("accountSuccess", "");
+  }
+
+  function syncRecoveryStatusUi() {
+    const badge = el("recoveryStatusBadge");
+    if (badge) {
+      badge.className = "badge " + (state.recoveryConfigured ? "badge-pass" : "badge-unchecked");
+      badge.textContent = state.recoveryConfigured ? t("recoveryConfigured") : t("recoveryNotConfigured");
+    }
+    const testBtn = el("recTestBtn");
+    if (testBtn) {
+      testBtn.disabled = !state.recoveryConfigured;
+    }
+    const clearBtn = el("recClearBtn");
+    if (clearBtn) {
+      clearBtn.classList.toggle("hidden", !state.recoveryConfigured);
+    }
+    const passInput = el("recSmtpPass");
+    if (passInput) {
+      passInput.placeholder = state.recoveryHasSmtpPass ? t("recPassKeepPlaceholder") : t("recPassPlaceholder");
+    }
+  }
+
+  function applyRecoveryState(data) {
+    const configured = Boolean(data && data.configured);
+    const rec = (data && data.recovery) ? data.recovery : null;
+    state.recoveryConfigured = configured;
+    state.recoveryHasSmtpPass = Boolean(rec && rec.has_smtp_password);
+    el("recEmail").value = rec ? (rec.recovery_email || "") : "";
+    el("recSmtpHost").value = rec ? (rec.smtp_host || "") : "";
+    el("recSmtpPort").value = rec && rec.smtp_port ? String(rec.smtp_port) : "587";
+    el("recSmtpSecurity").value = rec && rec.smtp_security ? rec.smtp_security : "starttls";
+    el("recFromEmail").value = rec ? (rec.from_email || "") : "";
+    el("recSmtpUser").value = rec ? (rec.smtp_username || "") : "";
+    el("recSmtpPass").value = "";
+    syncRecoveryStatusUi();
+  }
+
+  async function openAccountModal() {
+    setModalAlert("accountAlert", "");
+    setModalAlert("accountSuccess", "");
+    el("accCurrentPass").value = "";
+    el("accNewUsername").value = state.username || "admin";
+    el("accNewPass").value = "";
+    el("accConfirmPass").value = "";
+    el("recSmtpPass").value = "";
+    switchAccountTab("password");
+    syncRecoveryStatusUi();
+    openModal("accountModal");
+
+    try {
+      const resp = await apiFetch("/api/account/recovery");
+      const data = await resp.json().catch(function() { return {}; });
+      if (!resp.ok) {
+        throw new Error(data.error || t("recLoadFail"));
+      }
+      applyRecoveryState(data);
+    } catch (err) {
+      if (state.authenticated && !el("accountModal").classList.contains("hidden")) {
+        setModalAlert("accountAlert", (err && err.message) ? err.message : t("recLoadFail"));
+      }
+    }
+  }
+
   // Language switchers (Login + Dashboard)
   document.querySelectorAll(".lang-btn").forEach(function(btn) {
     btn.addEventListener("click", function() {
@@ -3038,6 +3633,7 @@
     btn.disabled = true;
     btn.textContent = t("loginBtnLoading");
     setLoginError("");
+    setModalAlert("loginSuccess", "");
 
     try {
       const resp = await fetch("/api/login", {
@@ -3105,6 +3701,313 @@
       // Ignore errors on logout.
     }
     showLoginView();
+  });
+
+  el("openForgotBtn").addEventListener("click", openForgotModal);
+
+  el("copyCliResetCmdBtn").addEventListener("click", async function() {
+    try {
+      await copyText(el("cliResetCmdText").textContent.trim());
+      showToast(t("toastCopiedCmd"), false);
+    } catch (err) {
+      showToast(t("toastCopyFailed", { err: err.message }), true);
+    }
+  });
+
+  el("forgotGoStep2Btn").addEventListener("click", function() {
+    setModalAlert("forgotAlert", "");
+    setModalAlert("forgotSuccess", "");
+    showForgotStep(2);
+    el("resetCodeInput").focus();
+  });
+
+  el("forgotBackStep1Btn").addEventListener("click", function() {
+    setModalAlert("forgotAlert", "");
+    setModalAlert("forgotSuccess", "");
+    showForgotStep(1);
+    el("forgotEmail").focus();
+  });
+
+  el("forgotStep1Form").addEventListener("submit", async function(ev) {
+    ev.preventDefault();
+    setModalAlert("forgotAlert", "");
+    setModalAlert("forgotSuccess", "");
+    const email = el("forgotEmail").value.trim();
+    if (!email) {
+      setModalAlert("forgotAlert", t("forgotEmailRequired"));
+      el("forgotEmail").focus();
+      return;
+    }
+    const btn = el("forgotSendCodeBtn");
+    btn.disabled = true;
+    btn.textContent = t("forgotSendingBtn");
+    try {
+      const resp = await fetch("/api/auth/forgot-password", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email, lang: state.lang })
+      });
+      const data = await resp.json().catch(function() { return {}; });
+      if (resp.status === 400 && data.recovery_configured === false) {
+        el("forgotStepsBox").classList.add("hidden");
+        el("forgotNotConfiguredBox").classList.remove("hidden");
+        if (data.error) {
+          setModalAlert("forgotAlert", data.error);
+        }
+        return;
+      }
+      if (resp.status === 429) {
+        const msg = data.error || t("forgotRateLimit", { sec: data.retry_after || 60 });
+        setModalAlert("forgotAlert", msg);
+        return;
+      }
+      if (!resp.ok) {
+        throw new Error(data.error || t("forgotSendFail"));
+      }
+      setModalAlert("forgotSuccess", t("forgotCodeSentMsg"));
+      showForgotStep(2);
+      el("resetCodeInput").focus();
+    } catch (err) {
+      setModalAlert("forgotAlert", (err && err.message) ? err.message : t("forgotSendFail"));
+    } finally {
+      btn.disabled = false;
+      btn.textContent = t("forgotSendCodeBtn");
+    }
+  });
+
+  el("forgotStep2Form").addEventListener("submit", async function(ev) {
+    ev.preventDefault();
+    setModalAlert("forgotAlert", "");
+    setModalAlert("forgotSuccess", "");
+    const code = el("resetCodeInput").value.trim();
+    const newPass = el("resetNewPass").value;
+    const confirmPass = el("resetConfirmPass").value;
+    if (!code) {
+      setModalAlert("forgotAlert", t("resetCodeRequired"));
+      el("resetCodeInput").focus();
+      return;
+    }
+    if (newPass.length < 10) {
+      setModalAlert("forgotAlert", t("passMinLengthErr"));
+      el("resetNewPass").focus();
+      return;
+    }
+    if (newPass !== confirmPass) {
+      setModalAlert("forgotAlert", t("passMismatchErr"));
+      el("resetConfirmPass").focus();
+      return;
+    }
+    const btn = el("resetSubmitBtn");
+    btn.disabled = true;
+    btn.textContent = t("resetSubmittingBtn");
+    try {
+      const resp = await fetch("/api/auth/reset-password", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: code, new_password: newPass })
+      });
+      const data = await resp.json().catch(function() { return {}; });
+      if (resp.status === 429) {
+        throw new Error(data.error || t("forgotRateLimit", { sec: data.retry_after || 60 }));
+      }
+      if (!resp.ok) {
+        throw new Error(data.error || t("resetPasswordFail"));
+      }
+      el("forgotEmail").value = "";
+      el("resetCodeInput").value = "";
+      el("resetNewPass").value = "";
+      el("resetConfirmPass").value = "";
+      closeModal("forgotModal");
+      setLoginError("");
+      if (data.username) {
+        el("loginUsername").value = data.username;
+      }
+      setModalAlert("loginSuccess", t("loginResetSuccess"));
+      el("loginPassword").value = "";
+      el("loginPassword").focus();
+    } catch (err) {
+      setModalAlert("forgotAlert", (err && err.message) ? err.message : t("resetPasswordFail"));
+    } finally {
+      btn.disabled = false;
+      btn.textContent = t("resetSubmitBtn");
+    }
+  });
+
+  el("openAccountBtn").addEventListener("click", openAccountModal);
+
+  el("tabAccountPassword").addEventListener("click", function() {
+    switchAccountTab("password");
+  });
+  el("tabAccountRecovery").addEventListener("click", function() {
+    switchAccountTab("recovery");
+  });
+  [el("tabAccountPassword"), el("tabAccountRecovery")].forEach(function(tabEl) {
+    tabEl.addEventListener("keydown", function(ev) {
+      if (ev.key === "ArrowLeft" || ev.key === "ArrowRight") {
+        ev.preventDefault();
+        const nextTab = tabEl.id === "tabAccountPassword" ? "recovery" : "password";
+        switchAccountTab(nextTab);
+        el(nextTab === "password" ? "tabAccountPassword" : "tabAccountRecovery").focus();
+      }
+    });
+  });
+
+  el("accountPasswordForm").addEventListener("submit", async function(ev) {
+    ev.preventDefault();
+    setModalAlert("accountAlert", "");
+    setModalAlert("accountSuccess", "");
+    const currentPass = el("accCurrentPass").value;
+    const newUsername = el("accNewUsername").value.trim();
+    const newPass = el("accNewPass").value;
+    const confirmPass = el("accConfirmPass").value;
+    if (!currentPass) {
+      setModalAlert("accountAlert", t("accCurrentPassRequired"));
+      el("accCurrentPass").focus();
+      return;
+    }
+    if (!newUsername) {
+      setModalAlert("accountAlert", t("accUsernameRequired"));
+      el("accNewUsername").focus();
+      return;
+    }
+    if (newPass.length < 10) {
+      setModalAlert("accountAlert", t("passMinLengthErr"));
+      el("accNewPass").focus();
+      return;
+    }
+    if (newPass !== confirmPass) {
+      setModalAlert("accountAlert", t("passMismatchErr"));
+      el("accConfirmPass").focus();
+      return;
+    }
+
+    const btn = el("accPasswordSubmitBtn");
+    btn.disabled = true;
+    btn.textContent = t("accPasswordUpdatingBtn");
+    try {
+      const resp = await apiFetch("/api/account/password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          current_password: currentPass,
+          new_username: newUsername,
+          new_password: newPass
+        })
+      });
+      const data = await resp.json().catch(function() { return {}; });
+      if (!resp.ok) {
+        throw new Error(data.error || t("accPasswordFail"));
+      }
+      state.username = data.username || newUsername;
+      state.csrfToken = data.csrf_token || state.csrfToken;
+      el("headerUsername").textContent = state.username;
+      el("accNewUsername").value = state.username;
+      el("accCurrentPass").value = "";
+      el("accNewPass").value = "";
+      el("accConfirmPass").value = "";
+      setModalAlert("accountSuccess", t("accPasswordUpdated"));
+      showToast(t("accPasswordUpdated"), false);
+    } catch (err) {
+      setModalAlert("accountAlert", (err && err.message) ? err.message : t("accPasswordFail"));
+    } finally {
+      btn.disabled = false;
+      btn.textContent = t("accPasswordSubmitBtn");
+    }
+  });
+
+  el("accountRecoveryForm").addEventListener("submit", async function(ev) {
+    ev.preventDefault();
+    setModalAlert("accountAlert", "");
+    setModalAlert("accountSuccess", "");
+    const btn = el("recSaveBtn");
+    btn.disabled = true;
+    btn.textContent = t("recSavingBtn");
+    try {
+      const payload = {
+        recovery_email: el("recEmail").value.trim(),
+        smtp_host: el("recSmtpHost").value.trim(),
+        smtp_port: parseInt(el("recSmtpPort").value, 10) || 587,
+        smtp_security: el("recSmtpSecurity").value,
+        smtp_username: el("recSmtpUser").value.trim(),
+        smtp_password: el("recSmtpPass").value,
+        from_email: el("recFromEmail").value.trim()
+      };
+      const resp = await apiFetch("/api/account/recovery", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await resp.json().catch(function() { return {}; });
+      if (!resp.ok) {
+        throw new Error(data.error || t("recSaveFail"));
+      }
+      applyRecoveryState(data);
+      setModalAlert("accountSuccess", t("recSavedSuccess"));
+      showToast(t("recSavedSuccess"), false);
+    } catch (err) {
+      setModalAlert("accountAlert", (err && err.message) ? err.message : t("recSaveFail"));
+    } finally {
+      btn.disabled = false;
+      btn.textContent = t("recSaveBtn");
+    }
+  });
+
+  el("recTestBtn").addEventListener("click", async function() {
+    setModalAlert("accountAlert", "");
+    setModalAlert("accountSuccess", "");
+    const btn = el("recTestBtn");
+    btn.disabled = true;
+    btn.textContent = t("recTestingBtn");
+    try {
+      const resp = await apiFetch("/api/account/recovery/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lang: state.lang })
+      });
+      const data = await resp.json().catch(function() { return {}; });
+      if (!resp.ok) {
+        throw new Error(data.error || t("recTestFail"));
+      }
+      const targetEmail = data.to || el("recEmail").value.trim();
+      const msg = t("recTestSuccess", { to: targetEmail });
+      setModalAlert("accountSuccess", msg);
+      showToast(msg, false);
+    } catch (err) {
+      setModalAlert("accountAlert", (err && err.message) ? err.message : t("recTestFail"));
+    } finally {
+      btn.textContent = t("recTestBtn");
+      syncRecoveryStatusUi();
+    }
+  });
+
+  el("recClearBtn").addEventListener("click", function() {
+    askConfirm(
+      t("confirmClearRecoveryTitle"),
+      t("confirmClearRecoveryMsg"),
+      async function() {
+        setModalAlert("accountAlert", "");
+        setModalAlert("accountSuccess", "");
+        try {
+          const resp = await apiFetch("/api/account/recovery", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ clear: true })
+          });
+          const data = await resp.json().catch(function() { return {}; });
+          if (!resp.ok) {
+            throw new Error(data.error || t("recClearFail"));
+          }
+          applyRecoveryState(data);
+          setModalAlert("accountSuccess", t("recClearedSuccess"));
+          showToast(t("recClearedSuccess"), false);
+        } catch (err) {
+          setModalAlert("accountAlert", (err && err.message) ? err.message : t("recClearFail"));
+        }
+      },
+      { confirmLabel: t("recClearBtn"), danger: true }
+    );
   });
 
   el("refreshBtn").addEventListener("click", async function() {

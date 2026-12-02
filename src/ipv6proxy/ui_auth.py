@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import OrderedDict, deque
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from email.message import EmailMessage
 import hashlib
 import hmac
 import ipaddress
@@ -13,6 +14,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import smtplib
 import ssl
 import threading
 import time
@@ -26,8 +28,12 @@ PBKDF2_ITERATIONS = 260_000
 SESSION_TTL_SECONDS = 12 * 3600
 MIN_ADMIN_PASSWORD_LEN = 10
 COOKIE_NAME = "ipv6proxy_session"
+RESET_CODE_TTL_SECONDS = 900
+RESET_CODE_MAX_ATTEMPTS = 5
+VALID_SMTP_SECURITY: frozenset[str] = frozenset({"starttls", "ssl", "none"})
 
 _HEX_RE = re.compile(r"^[0-9a-fA-F]+\Z", re.ASCII)
+_RESET_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 
 class UiAuthError(RuntimeError):
@@ -44,6 +50,127 @@ def _is_valid_hex(value: Any, *, min_bytes: int = 1) -> bool:
     if len(value) < min_bytes * 2 or len(value) % 2 != 0:
         return False
     return bool(_HEX_RE.match(value))
+
+
+def _reject_crlf(value: str, field_name: str) -> None:
+    if "\r" in value or "\n" in value:
+        raise ValueError(f"Field '{field_name}' must not contain CR or LF characters")
+
+
+def _validate_email(value: Any, field_name: str) -> str:
+    """Validate an email address (non-empty, <=254 chars, no whitespace/CRLF, single @, valid domain)."""
+    if not isinstance(value, str):
+        raise ValueError(f"Field '{field_name}' must be a string")
+    if not value or len(value) > 254:
+        raise ValueError(f"Field '{field_name}' must be 1-254 characters")
+    _reject_crlf(value, field_name)
+    if any(ch.isspace() for ch in value):
+        raise ValueError(f"Field '{field_name}' must not contain whitespace")
+    if value.count("@") != 1:
+        raise ValueError(f"Field '{field_name}' must be a valid email address")
+    local, domain = value.split("@", 1)
+    if (
+        not local
+        or not domain
+        or "." not in domain
+        or domain.startswith(".")
+        or domain.endswith(".")
+        or ".." in domain
+    ):
+        raise ValueError(f"Field '{field_name}' must contain a valid domain")
+    return value
+
+
+def validate_recovery_config(
+    data: Mapping[str, Any],
+    *,
+    existing_password: str | None = None,
+) -> dict[str, Any]:
+    """Validate and normalize SMTP/recovery configuration dictionary."""
+    if not isinstance(data, Mapping):
+        raise ValueError("Recovery configuration must be a JSON object")
+
+    raw_recovery_email = data.get("recovery_email")
+    if not isinstance(raw_recovery_email, str):
+        raise ValueError("Field 'recovery_email' must be a string")
+    _reject_crlf(raw_recovery_email, "recovery_email")
+    recovery_email = _validate_email(raw_recovery_email.strip(), "recovery_email")
+
+    raw_smtp_host = data.get("smtp_host")
+    if not isinstance(raw_smtp_host, str):
+        raise ValueError("Field 'smtp_host' must be a string")
+    _reject_crlf(raw_smtp_host, "smtp_host")
+    smtp_host = raw_smtp_host.strip()
+    if not smtp_host or len(smtp_host) > 253 or any(ch.isspace() for ch in smtp_host):
+        raise ValueError(
+            "Field 'smtp_host' must be a non-empty hostname or IP without whitespace"
+        )
+
+    smtp_port = data.get("smtp_port")
+    if (
+        isinstance(smtp_port, bool)
+        or not isinstance(smtp_port, int)
+        or not (1 <= smtp_port <= 65535)
+    ):
+        raise ValueError("Field 'smtp_port' must be an integer between 1 and 65535")
+
+    raw_security = data.get("smtp_security")
+    if not isinstance(raw_security, str):
+        raise ValueError("Field 'smtp_security' must be a string")
+    _reject_crlf(raw_security, "smtp_security")
+    smtp_security = raw_security.strip().lower()
+    if smtp_security not in VALID_SMTP_SECURITY:
+        allowed = ", ".join(sorted(VALID_SMTP_SECURITY))
+        raise ValueError(f"Field 'smtp_security' must be one of: {allowed}")
+
+    raw_username = data.get("smtp_username")
+    if raw_username is None:
+        smtp_username = ""
+    else:
+        if not isinstance(raw_username, str):
+            raise ValueError("Field 'smtp_username' must be a string")
+        _reject_crlf(raw_username, "smtp_username")
+        smtp_username = raw_username.strip()
+
+    raw_password = data.get("smtp_password")
+    if raw_password is None or raw_password == "":
+        if isinstance(existing_password, str) and existing_password != "":
+            _reject_crlf(existing_password, "smtp_password")
+            smtp_password = existing_password
+        else:
+            smtp_password = ""
+    else:
+        if not isinstance(raw_password, str):
+            raise ValueError("Field 'smtp_password' must be a string")
+        _reject_crlf(raw_password, "smtp_password")
+        smtp_password = raw_password
+
+    raw_from = data.get("from_email")
+    if raw_from is None:
+        trimmed_from = ""
+    else:
+        if not isinstance(raw_from, str):
+            raise ValueError("Field 'from_email' must be a string")
+        _reject_crlf(raw_from, "from_email")
+        trimmed_from = raw_from.strip()
+
+    if trimmed_from:
+        from_email = _validate_email(trimmed_from, "from_email")
+    else:
+        try:
+            from_email = _validate_email(smtp_username, "from_email")
+        except ValueError:
+            from_email = recovery_email
+
+    return {
+        "recovery_email": recovery_email,
+        "smtp_host": smtp_host,
+        "smtp_port": smtp_port,
+        "smtp_security": smtp_security,
+        "smtp_username": smtp_username,
+        "smtp_password": smtp_password,
+        "from_email": from_email,
+    }
 
 
 @dataclass
@@ -225,6 +352,17 @@ class UiAuthManager:
                 f"Admin password must be at least {MIN_ADMIN_PASSWORD_LEN} characters"
             )
 
+        existing_recovery: dict[str, Any] | None = None
+        try:
+            existing_data = self.store.load_raw_json(self.store.ui_auth_path)
+        except StoreError:
+            existing_data = None
+        if isinstance(existing_data, dict) and isinstance(existing_data.get("recovery"), Mapping):
+            try:
+                existing_recovery = validate_recovery_config(existing_data["recovery"])
+            except ValueError:
+                existing_recovery = None
+
         salt = secrets.token_bytes(16)
         derived = hashlib.pbkdf2_hmac(
             "sha256",
@@ -235,7 +373,7 @@ class UiAuthManager:
         # Rotate session secret on every credential update so prior sessions become invalid.
         session_secret = secrets.token_bytes(32)
 
-        payload = {
+        payload: dict[str, Any] = {
             "schema_version": 1,
             "username": clean_username,
             "salt_hex": salt.hex(),
@@ -244,7 +382,167 @@ class UiAuthManager:
             "session_secret_hex": session_secret.hex(),
             "updated_at": utc_now_iso(),
         }
+        if existing_recovery is not None:
+            payload["recovery"] = existing_recovery
         self.store.save_raw_json(self.store.ui_auth_path, payload, mode=0o600)
+
+    def get_username(self) -> str:
+        """Return the stored admin username."""
+        return str(self._require_valid_record()["username"])
+
+    def get_recovery_config(self, *, include_secret: bool = False) -> dict[str, Any] | None:
+        """Return validated SMTP/recovery configuration, or None if not configured."""
+        record = self._load_valid_record()
+        if record is None:
+            return None
+        raw_recovery = record.get("recovery")
+        if not isinstance(raw_recovery, Mapping):
+            return None
+        try:
+            validated = validate_recovery_config(raw_recovery)
+        except ValueError:
+            return None
+        if include_secret:
+            return validated
+        sanitized = dict(validated)
+        raw_password = sanitized.pop("smtp_password", "")
+        sanitized["has_smtp_password"] = bool(raw_password)
+        return sanitized
+
+    def is_recovery_configured(self) -> bool:
+        """Return True when valid recovery_email and smtp_host are stored."""
+        cfg = self.get_recovery_config(include_secret=False)
+        return bool(cfg and cfg.get("recovery_email") and cfg.get("smtp_host"))
+
+    def set_recovery_config(
+        self,
+        recovery_data: Mapping[str, Any] | None,
+    ) -> dict[str, Any] | None:
+        """Store or clear SMTP/recovery configuration in ui_auth.json (0o600)."""
+        record = dict(self._require_valid_record())
+        if recovery_data is None:
+            record.pop("recovery", None)
+            record.pop("reset_token", None)
+            record["updated_at"] = utc_now_iso()
+            self.store.save_raw_json(self.store.ui_auth_path, record, mode=0o600)
+            return None
+
+        existing_cfg = self.get_recovery_config(include_secret=True)
+        existing_password = (
+            existing_cfg["smtp_password"] if existing_cfg is not None else None
+        )
+        validated = validate_recovery_config(
+            recovery_data,
+            existing_password=existing_password,
+        )
+        if existing_cfg is None or existing_cfg.get("recovery_email") != validated["recovery_email"]:
+            record.pop("reset_token", None)
+        record["recovery"] = validated
+        record["updated_at"] = utc_now_iso()
+        self.store.save_raw_json(self.store.ui_auth_path, record, mode=0o600)
+
+        sanitized = dict(validated)
+        raw_password = sanitized.pop("smtp_password", "")
+        sanitized["has_smtp_password"] = bool(raw_password)
+        return sanitized
+
+    def create_reset_code(self, *, now: float | None = None) -> tuple[str, int]:
+        """Generate an 8-char OTP reset code, store only its salted SHA-256 hash, and return (XXXX-XXXX, ttl)."""
+        record = dict(self._require_valid_record())
+        clean_code = "".join(secrets.choice(_RESET_CODE_ALPHABET) for _ in range(8))
+        formatted_code = f"{clean_code[:4]}-{clean_code[4:]}"
+        salt = secrets.token_bytes(16)
+        code_hash_hex = hashlib.sha256(
+            salt + clean_code.encode("ascii")
+        ).hexdigest()
+        current_time = time.time() if now is None else float(now)
+        record["reset_token"] = {
+            "salt_hex": salt.hex(),
+            "code_hash_hex": code_hash_hex,
+            "expires_at": int(current_time + RESET_CODE_TTL_SECONDS),
+            "attempts": 0,
+        }
+        self.store.save_raw_json(self.store.ui_auth_path, record, mode=0o600)
+        return formatted_code, RESET_CODE_TTL_SECONDS
+
+    def clear_reset_code(self) -> None:
+        """Remove reset_token from ui_auth.json if present."""
+        record = self._load_valid_record()
+        if record is None or "reset_token" not in record:
+            return
+        updated = dict(record)
+        updated.pop("reset_token", None)
+        self.store.save_raw_json(self.store.ui_auth_path, updated, mode=0o600)
+
+    def verify_and_consume_reset_code(
+        self,
+        code: str,
+        *,
+        now: float | None = None,
+    ) -> bool:
+        """Verify an OTP reset code in constant time, tracking attempts and consuming on match."""
+        record = self._load_valid_record()
+        if record is None:
+            return False
+        token_data = record.get("reset_token")
+        if not isinstance(token_data, dict):
+            return False
+
+        salt_hex = token_data.get("salt_hex")
+        code_hash_hex = token_data.get("code_hash_hex")
+        expires_at = token_data.get("expires_at")
+        attempts = token_data.get("attempts")
+
+        if (
+            not _is_valid_hex(salt_hex, min_bytes=1)
+            or not _is_valid_hex(code_hash_hex, min_bytes=32)
+            or isinstance(expires_at, bool)
+            or not isinstance(expires_at, int)
+            or isinstance(attempts, bool)
+            or not isinstance(attempts, int)
+            or attempts < 0
+        ):
+            updated = dict(record)
+            updated.pop("reset_token", None)
+            self.store.save_raw_json(self.store.ui_auth_path, updated, mode=0o600)
+            return False
+
+        current_time = time.time() if now is None else float(now)
+        if current_time >= expires_at or attempts >= RESET_CODE_MAX_ATTEMPTS:
+            updated = dict(record)
+            updated.pop("reset_token", None)
+            self.store.save_raw_json(self.store.ui_auth_path, updated, mode=0o600)
+            return False
+
+        normalized = (
+            code.strip().upper().replace("-", "").replace(" ", "")
+            if isinstance(code, str)
+            else ""
+        )
+        salt = bytes.fromhex(salt_hex)
+        candidate_hash = hashlib.sha256(
+            salt + normalized.encode("utf-8")
+        ).hexdigest()
+        matched = bool(normalized) and hmac.compare_digest(
+            candidate_hash.encode("ascii"),
+            code_hash_hex.lower().encode("ascii"),
+        )
+
+        updated = dict(record)
+        if matched:
+            updated.pop("reset_token", None)
+            self.store.save_raw_json(self.store.ui_auth_path, updated, mode=0o600)
+            return True
+
+        new_attempts = attempts + 1
+        if new_attempts >= RESET_CODE_MAX_ATTEMPTS:
+            updated.pop("reset_token", None)
+        else:
+            updated_token = dict(token_data)
+            updated_token["attempts"] = new_attempts
+            updated["reset_token"] = updated_token
+        self.store.save_raw_json(self.store.ui_auth_path, updated, mode=0o600)
+        return False
 
     def verify_credentials(self, username: str, password: str) -> bool:
         """Verify username and password in constant time against stored PBKDF2 hash."""
@@ -433,3 +731,68 @@ def build_tls_context(cert_path: str | Path, key_path: str | Path) -> ssl.SSLCon
     ctx.minimum_version = ssl.TLSVersion.TLSv1_2
     ctx.load_cert_chain(certfile=str(cert_path), keyfile=str(key_path))
     return ctx
+
+
+def send_smtp_email(
+    recovery_cfg: Mapping[str, Any],
+    *,
+    to_email: str,
+    subject: str,
+    body_text: str,
+    timeout: float = 15.0,
+) -> None:
+    """Send a UTF-8 plain-text email using stdlib smtplib and SSLContext."""
+    if not isinstance(recovery_cfg, Mapping):
+        raise ValueError("Recovery configuration must be a mapping")
+    cfg_input = dict(recovery_cfg)
+    if not cfg_input.get("recovery_email") and isinstance(to_email, str):
+        _reject_crlf(to_email, "to_email")
+        cfg_input["recovery_email"] = to_email.strip()
+    cfg = validate_recovery_config(cfg_input)
+
+    if not isinstance(to_email, str):
+        raise ValueError("Field 'to_email' must be a string")
+    _reject_crlf(to_email, "to_email")
+    clean_to = _validate_email(to_email.strip(), "to_email")
+    clean_from = _validate_email(cfg["from_email"], "from_email")
+
+    if not isinstance(subject, str) or not subject.strip():
+        raise ValueError("Field 'subject' must be a non-empty string")
+    _reject_crlf(subject, "subject")
+
+    if not isinstance(body_text, str):
+        raise ValueError("Field 'body_text' must be a string")
+
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = clean_from
+    msg["To"] = clean_to
+    msg.set_content(body_text, subtype="plain", charset="utf-8")
+
+    host = cfg["smtp_host"]
+    port = cfg["smtp_port"]
+    security = cfg["smtp_security"]
+    username = cfg["smtp_username"]
+    password = cfg["smtp_password"]
+
+    if security == "ssl":
+        context = ssl.create_default_context()
+        with smtplib.SMTP_SSL(host, port, timeout=timeout, context=context) as server:
+            if username:
+                server.login(username, password)
+            server.send_message(msg)
+    elif security == "starttls":
+        context = ssl.create_default_context()
+        with smtplib.SMTP(host, port, timeout=timeout) as server:
+            server.ehlo()
+            server.starttls(context=context)
+            server.ehlo()
+            if username:
+                server.login(username, password)
+            server.send_message(msg)
+    else:
+        with smtplib.SMTP(host, port, timeout=timeout) as server:
+            server.ehlo()
+            if username:
+                server.login(username, password)
+            server.send_message(msg)
