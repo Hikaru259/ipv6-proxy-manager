@@ -1272,6 +1272,10 @@ class TestCliSubcommandsAndMenu(unittest.TestCase):
         self.assertEqual(rc_ok, 0, err_ok.getvalue())
         out_text = out_ok.getvalue()
         self.assertIn("1. Enable Web UI", out_text)
+        self.assertIn(
+            "Select Web UI action (1 = Enable Web UI | 2 = Disable | 3 = Change password | 0 = Back — enter 1 to enable) (Enter = default: 0):",
+            out_text,
+        )
         self.assertIn("VPS IPv4 (198.51.100.42) or 0.0.0.0", out_text)
         self.assertIn("Web UI bind address (Enter = default: 198.51.100.42):", out_text)
         self.assertIn("Web UI enabled at https://198.51.100.42:8443 (account: admin).", out_text)
@@ -1357,7 +1361,7 @@ class TestCliSubcommandsAndMenu(unittest.TestCase):
         self.assertIn("Xác thực (shared/random/none) (Enter = mặc định: shared):", vi_text)
         self.assertIn("Thay thế proxy hiện có? (y/N) (Enter = mặc định: N):", vi_text)
         self.assertIn("Username (Enter = tự sinh ngẫu nhiên):", vi_text)
-        self.assertIn("Password (gõ không hiện ký tự, Enter = tự sinh ngẫu nhiên):", vi_text)
+        self.assertIn("Mật khẩu dùng chung (mật khẩu khi gõ mặc định ẩn để bảo mật, Enter = tự sinh ngẫu nhiên):", vi_text)
 
         # English: choice 4 -> count=2, enter default port/protocol/auth/user/pass/replace, then 0
         stdin_en = io.StringIO("4\n2\n\n\n\n\n\n\n0\n")
@@ -1373,6 +1377,56 @@ class TestCliSubcommandsAndMenu(unittest.TestCase):
         self.assertIn("Replace existing proxies? (y/N) (Enter = default: N):", en_text)
         self.assertIn("Username (Enter = auto-generate random):", en_text)
         self.assertIn("Password (input hidden, Enter = auto-generate random):", en_text)
+
+    def test_interactive_menu_ui_submenu_choice_prompt_and_enter_back_bilingual(self) -> None:
+        # Vietnamese: choose 2 (Web UI), press Enter (default 0 -> back without enabling), then 0 to exit
+        stdin_vi = io.StringIO("2\n\n0\n")
+        out_vi, err_vi = io.StringIO(), io.StringIO()
+        rc_vi = main(["menu", "--lang", "vi"], manager=self.mgr, stdin=stdin_vi, stdout=out_vi, stderr=err_vi)
+        self.assertEqual(rc_vi, 0, err_vi.getvalue())
+        self.assertIn(
+            "Chọn mục Web UI (1 = Bật Web UI | 2 = Tắt | 3 = Đổi mật khẩu | 0 = Quay lại — nhập 1 để bật) (Enter = mặc định: 0):",
+            out_vi.getvalue(),
+        )
+        self.assertFalse(self.store.load_config().ui_enabled)
+
+        # English: choose 2 (Web UI), press Enter (default 0 -> back without enabling), then 0 to exit
+        stdin_en = io.StringIO("2\n\n0\n")
+        out_en, err_en = io.StringIO(), io.StringIO()
+        rc_en = main(["menu", "--lang", "en"], manager=self.mgr, stdin=stdin_en, stdout=out_en, stderr=err_en)
+        self.assertEqual(rc_en, 0, err_en.getvalue())
+        self.assertIn(
+            "Select Web UI action (1 = Enable Web UI | 2 = Disable | 3 = Change password | 0 = Back — enter 1 to enable) (Enter = default: 0):",
+            out_en.getvalue(),
+        )
+        self.assertFalse(self.store.load_config().ui_enabled)
+
+    def test_interactive_menu_create_requires_ipv6_subnet_before_prompting(self) -> None:
+        self.assertEqual((self.store.load_config().subnet_cidr or "").strip(), "")
+
+        # Vietnamese: choice 4 immediately blocks without prompting for count/port
+        stdin_vi = io.StringIO("4\n0\n")
+        out_vi, err_vi = io.StringIO(), io.StringIO()
+        rc_vi = main(["menu", "--lang", "vi"], manager=self.mgr, stdin=stdin_vi, stdout=out_vi, stderr=err_vi)
+        self.assertEqual(rc_vi, 0)
+        self.assertIn(
+            "Chưa cấu hình mạng IPv6. Vui lòng chọn mục 3 (Cấu hình IPv6) hoặc bật Web UI (mục 2) để khai báo IPv6 trước khi tạo proxy.",
+            err_vi.getvalue(),
+        )
+        self.assertNotIn("Số lượng proxy cần tạo", out_vi.getvalue())
+        self.assertNotIn("Cổng bắt đầu", out_vi.getvalue())
+
+        # English: choice 4 immediately blocks without prompting for count/port
+        stdin_en = io.StringIO("4\n0\n")
+        out_en, err_en = io.StringIO(), io.StringIO()
+        rc_en = main(["menu", "--lang", "en"], manager=self.mgr, stdin=stdin_en, stdout=out_en, stderr=err_en)
+        self.assertEqual(rc_en, 0)
+        self.assertIn(
+            "IPv6 network is not configured yet. Please select option 3 (Configure IPv6) or enable Web UI (option 2) before creating proxies.",
+            err_en.getvalue(),
+        )
+        self.assertNotIn("Number of proxies to create", out_en.getvalue())
+        self.assertNotIn("Starting TCP port", out_en.getvalue())
 
 
 if __name__ == "__main__":

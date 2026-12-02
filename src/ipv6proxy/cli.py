@@ -130,6 +130,7 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "menu_net_advanced": "Cấu hình nâng cao (Card mạng / Routing mode / IPv4)? (y/N)",
         "menu_subnet_computed": "-> Tự động tính Subnet CIDR: {subnet}",
         "menu_net_saved": "Đã lưu cấu hình mạng: {iface} | {subnet} | mode={mode}",
+        "menu_create_need_ipv6": "Chưa cấu hình mạng IPv6. Vui lòng chọn mục 3 (Cấu hình IPv6) hoặc bật Web UI (mục 2) để khai báo IPv6 trước khi tạo proxy.",
         "menu_count": "Số lượng proxy cần tạo (vd: 10, 50, 100)",
         "menu_invalid_count": "Số lượng không hợp lệ: {raw!r}",
         "menu_start_port": "Cổng bắt đầu (TCP port 1024-65535)",
@@ -140,7 +141,7 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "menu_auth_mode": "Xác thực (shared/random/none)",
         "menu_invalid_auth_mode": "Chế độ xác thực không hợp lệ: {mode!r} (chọn shared, random, hoặc none)",
         "menu_user_opt": "Username (Enter = tự sinh ngẫu nhiên)",
-        "menu_pass_opt": "Password (gõ không hiện ký tự, Enter = tự sinh ngẫu nhiên)",
+        "menu_pass_opt": "Mật khẩu dùng chung (mật khẩu khi gõ mặc định ẩn để bảo mật, Enter = tự sinh ngẫu nhiên)",
         "menu_replace_hint": "  Ghi chú: N = giữ nguyên proxy cũ và thêm mới | y = xóa hết proxy cũ rồi tạo lại từ đầu",
         "menu_replace": "Thay thế proxy hiện có? (y/N)",
         "menu_export_header": "\n--- Danh sách xuất (ip:port:user:pass) ---",
@@ -148,7 +149,7 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "menu_ports_passwd": "Danh sách cổng (vd: 10000,10001 hoặc Enter = áp dụng cho TẤT CẢ proxy)",
         "menu_passwd_mode": "Chế độ xác thực mới (shared/random/none)",
         "menu_new_user": "Username mới (Enter = giữ nguyên)",
-        "menu_new_pass": "Password mới (gõ không hiện ký tự, Enter = giữ nguyên)",
+        "menu_new_pass": "Mật khẩu mới (mật khẩu khi gõ mặc định ẩn để bảo mật, Enter = giữ nguyên)",
         "menu_creds_done": "Đã cập nhật thông tin đăng nhập cho {count} proxy.",
         "menu_rotate_hint": "  Ghi chú: Giữ nguyên IPv4, port & user/pass — chỉ đổi sang địa chỉ IPv6 đi ra mới.",
         "menu_ports_rotate": "Danh sách cổng xoay IPv6 (vd: 10000,10001 hoặc Enter = xoay TẤT CẢ)",
@@ -160,7 +161,7 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "menu_delete_cancelled": "Đã hủy thao tác xóa.",
         "menu_deleted_done": "Đã xóa {count} proxy (còn lại: {remaining}).",
         "menu_ui_bar": "1. Bật Web UI  |  2. Tắt Web UI  |  3. Đổi mật khẩu Web UI  |  0. Quay lại",
-        "menu_ui_choice": "Chọn mục Web UI",
+        "menu_ui_choice": "Chọn mục Web UI (1 = Bật Web UI | 2 = Tắt | 3 = Đổi mật khẩu | 0 = Quay lại — nhập 1 để bật)",
         "menu_ui_bind_hint": (
             "Ghi chú địa chỉ bind (nơi Web UI lắng nghe):\n"
             "  - IPv4 VPS ({default_bind}) hoặc 0.0.0.0: truy cập Web UI từ trình duyệt bên ngoài và tự mở cổng UFW.\n"
@@ -169,9 +170,9 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "menu_ui_bind": "Địa chỉ bind Web UI",
         "menu_ui_port": "Cổng Web UI",
         "menu_ui_user": "Tên đăng nhập admin",
-        "menu_ui_pw": "Mật khẩu admin (>= 10 ký tự, gõ không hiện ký tự để bảo mật)",
-        "menu_ui_pw_new": "Mật khẩu mới (>= 10 ký tự, gõ không hiện ký tự để bảo mật)",
-        "menu_ui_pw_confirm": "Nhập lại mật khẩu để xác nhận (không hiện ký tự)",
+        "menu_ui_pw": "Mật khẩu admin (>= 10 ký tự, mật khẩu khi gõ mặc định ẩn để bảo mật, vui lòng gõ mật khẩu bình thường)",
+        "menu_ui_pw_new": "Mật khẩu mới (>= 10 ký tự, mật khẩu khi gõ mặc định ẩn để bảo mật, vui lòng gõ mật khẩu bình thường)",
+        "menu_ui_pw_confirm": "Nhập lại mật khẩu để xác nhận (mật khẩu mặc định ẩn khi gõ)",
         "menu_ui_pw_mismatch": "Mật khẩu xác nhận không khớp. Vui lòng thử lại.",
         "menu_ui_pw_empty": "Mật khẩu Web UI không được để trống",
         "menu_ui_tls_hint": "  (Y = mã hóa HTTPS an toàn, khuyên dùng | n = HTTP không mã hóa)",
@@ -285,6 +286,7 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "menu_net_advanced": "Advanced options (Interface / Routing mode / IPv4)? (y/N)",
         "menu_subnet_computed": "-> Computed Subnet CIDR: {subnet}",
         "menu_net_saved": "Saved network config: {iface} | {subnet} | mode={mode}",
+        "menu_create_need_ipv6": "IPv6 network is not configured yet. Please select option 3 (Configure IPv6) or enable Web UI (option 2) before creating proxies.",
         "menu_count": "Number of proxies to create (e.g. 10, 50, 100)",
         "menu_invalid_count": "Invalid proxy count: {raw!r}",
         "menu_start_port": "Starting TCP port (1024-65535)",
@@ -315,7 +317,7 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "menu_delete_cancelled": "Delete cancelled.",
         "menu_deleted_done": "Deleted {count} proxies (remaining: {remaining}).",
         "menu_ui_bar": "1. Enable Web UI  |  2. Disable Web UI  |  3. Change Web UI Password  |  0. Back",
-        "menu_ui_choice": "Select Web UI action",
+        "menu_ui_choice": "Select Web UI action (1 = Enable Web UI | 2 = Disable | 3 = Change password | 0 = Back — enter 1 to enable)",
         "menu_ui_bind_hint": (
             "Note on bind address (where Web UI listens):\n"
             "  - VPS IPv4 ({default_bind}) or 0.0.0.0: access Web UI from an external browser and auto-open UFW port.\n"
@@ -1672,6 +1674,9 @@ def run_interactive_menu(
                     ),
                 )
             elif choice == "4":
+                cfg = manager.store.load_config()
+                if not (cfg.subnet_cidr or "").strip():
+                    raise ProxyServiceError(_t(current_lang, "menu_create_need_ipv6"))
                 raw_count = _menu_prompt(inp, out, _t(current_lang, "menu_count"), lang=current_lang)
                 if not raw_count.isdigit():
                     raise ProxyServiceError(_t(current_lang, "menu_invalid_count", raw=raw_count))

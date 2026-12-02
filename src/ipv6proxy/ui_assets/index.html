@@ -1689,6 +1689,7 @@
       btnDelete: "Xóa",
       loadingProxies: "Đang tải danh sách proxy...",
       emptyNoProxies: "Chưa có proxy nào. Nhấn nút bên dưới để khởi tạo proxy IPv6 đầu tiên.",
+      emptyNeedIpv6: "Chưa cấu hình mạng IPv6. Vui lòng cấu hình IPv6 trước khi tạo proxy.",
       emptyFiltered: "Không có proxy nào phù hợp với bộ lọc hiện tại.",
       emptyClearFiltersBtn: "Xóa bộ lọc",
 
@@ -1754,6 +1755,7 @@
       toastDeleteFail: "Xóa proxy thất bại",
       toastCreateDone: "Đã tạo {count} proxy (tổng {total})",
       toastCreateFail: "Không thể tạo proxy",
+      toastNeedIpv6First: "Chưa cấu hình mạng IPv6. Vui lòng khai báo IPv6 trước khi tạo proxy.",
       toastPasswdEmpty: "Chưa có proxy nào để đổi xác thực",
       toastPasswdDone: "Đã cập nhật xác thực cho {count} proxy",
       toastPasswdFail: "Cập nhật xác thực thất bại",
@@ -1818,7 +1820,8 @@
       networkGatewayRequired: "Vui lòng nhập địa chỉ Gateway IPv6.",
       networkSaveFail: "Không thể cấu hình mạng IPv6",
       networkSaveOk: "Đã lưu & áp dụng cấu hình mạng IPv6 thành công.",
-      networkSaveOkCidr: "Đã lưu & áp dụng subnet IPv6: {cidr}"
+      networkSaveOkCidr: "Đã lưu & áp dụng subnet IPv6: {cidr}",
+      networkNeedBeforeCreate: "Vui lòng khai báo IPv6 chính, Netmask và Gateway từ nhà cung cấp trước khi tạo proxy."
     },
     en: {
       pageTitle: "IPv6 Proxy Manager — Dashboard",
@@ -1919,6 +1922,7 @@
       btnDelete: "Delete",
       loadingProxies: "Loading proxy list...",
       emptyNoProxies: "No proxies yet. Click below to create your first IPv6 proxies.",
+      emptyNeedIpv6: "IPv6 network is not configured. Please configure IPv6 before creating proxies.",
       emptyFiltered: "No proxies match the current filters.",
       emptyClearFiltersBtn: "Clear filters",
 
@@ -1984,6 +1988,7 @@
       toastDeleteFail: "Failed to delete proxies",
       toastCreateDone: "Created {count} proxies (total {total})",
       toastCreateFail: "Failed to create proxies",
+      toastNeedIpv6First: "IPv6 network is not configured. Please configure IPv6 before creating proxies.",
       toastPasswdEmpty: "No proxies available to update auth",
       toastPasswdDone: "Updated authentication for {count} proxies",
       toastPasswdFail: "Failed to update authentication",
@@ -2048,7 +2053,8 @@
       networkGatewayRequired: "Please enter the IPv6 Gateway address.",
       networkSaveFail: "Failed to configure IPv6 network",
       networkSaveOk: "IPv6 network configuration saved and applied.",
-      networkSaveOkCidr: "IPv6 subnet saved and applied: {cidr}"
+      networkSaveOkCidr: "IPv6 subnet saved and applied: {cidr}",
+      networkNeedBeforeCreate: "Please enter Primary IPv6, Netmask, and Gateway from your provider before creating proxies."
     }
   };
 
@@ -2073,6 +2079,7 @@
     host: "127.0.0.1",
     proxies: [],
     statusData: null,
+    networkConfigured: false,
     selectedPorts: new Set(),
     revealedPorts: new Set(),
     revealAll: false,
@@ -2421,6 +2428,7 @@
     state.proxies = [];
     state.proxiesLoadError = "";
     state.statusData = null;
+    state.networkConfigured = false;
     state.selectedPorts.clear();
     state.revealedPorts.clear();
     state.confirmCallback = null;
@@ -2517,11 +2525,12 @@
       : "-";
     el("svcMemoryText").textContent = "RSS: 3proxy " + rss3p + " • ndppd " + rssNdp;
 
-    const rawSubnetCidr = (subnet && subnet.cidr) || cfg.subnet_cidr || data.subnet_cidr || "";
+    const subnetCidr = String((subnet && subnet.cidr) || cfg.subnet_cidr || data.subnet_cidr || "").trim();
     const hasSubnet = Boolean(
       (subnet && subnet.configured) ||
-      (rawSubnetCidr && String(rawSubnetCidr).trim() !== "" && String(rawSubnetCidr).trim() !== "-")
+      (subnetCidr && subnetCidr !== "-")
     );
+    state.networkConfigured = hasSubnet;
     const missingBanner = el("subnetMissingBanner");
     if (missingBanner) {
       missingBanner.classList.toggle("hidden", hasSubnet);
@@ -2539,6 +2548,9 @@
     }
 
     renderHealthKpi();
+    if (state.proxies.length === 0) {
+      renderEmptyState();
+    }
   }
 
   function renderHealthKpi() {
@@ -2638,6 +2650,41 @@
     el("quickDeletePortBtn").disabled = state.isDeleting || state.isRotating;
   }
 
+  function renderEmptyState(filteredRows) {
+    const showLoading = state.isLoadingProxies && state.proxies.length === 0;
+    const rows = Array.isArray(filteredRows) ? filteredRows : getFilteredProxies();
+    const showEmpty = !showLoading && rows.length === 0;
+    el("emptyState").classList.toggle("hidden", !showEmpty);
+    if (!showEmpty) {
+      return;
+    }
+    const emptyMsg = el("emptyStateMessage");
+    const emptyBtn = el("emptyActionBtn");
+    if (state.proxiesLoadError && state.proxies.length === 0) {
+      emptyMsg.textContent = state.proxiesLoadError;
+      emptyBtn.textContent = t("refreshBtn");
+      emptyBtn.className = "btn btn-sm btn-primary";
+      emptyBtn.setAttribute("data-empty-action", "retry-load");
+    } else if (state.proxies.length === 0) {
+      if (!state.networkConfigured) {
+        emptyMsg.textContent = t("emptyNeedIpv6");
+        emptyBtn.textContent = t("subnetMissingBtn");
+        emptyBtn.className = "btn btn-sm btn-primary";
+        emptyBtn.setAttribute("data-empty-action", "configure-network");
+      } else {
+        emptyMsg.textContent = t("emptyNoProxies");
+        emptyBtn.textContent = t("openCreateBtn");
+        emptyBtn.className = "btn btn-sm btn-primary";
+        emptyBtn.setAttribute("data-empty-action", "create");
+      }
+    } else {
+      emptyMsg.textContent = t("emptyFiltered");
+      emptyBtn.textContent = t("emptyClearFiltersBtn");
+      emptyBtn.className = "btn btn-sm";
+      emptyBtn.setAttribute("data-empty-action", "clear-filters");
+    }
+  }
+
   function renderProxyTable() {
     const tbody = el("proxyTableBody");
     const active = document.activeElement;
@@ -2655,28 +2702,7 @@
     el("tableLoadingState").classList.toggle("hidden", !showLoading);
 
     const rows = getFilteredProxies();
-    const showEmpty = !showLoading && rows.length === 0;
-    el("emptyState").classList.toggle("hidden", !showEmpty);
-    if (showEmpty) {
-      const emptyMsg = el("emptyStateMessage");
-      const emptyBtn = el("emptyActionBtn");
-      if (state.proxiesLoadError && state.proxies.length === 0) {
-        emptyMsg.textContent = state.proxiesLoadError;
-        emptyBtn.textContent = t("refreshBtn");
-        emptyBtn.className = "btn btn-sm btn-primary";
-        emptyBtn.setAttribute("data-empty-action", "retry-load");
-      } else if (state.proxies.length === 0) {
-        emptyMsg.textContent = t("emptyNoProxies");
-        emptyBtn.textContent = t("openCreateBtn");
-        emptyBtn.className = "btn btn-sm btn-primary";
-        emptyBtn.setAttribute("data-empty-action", "create");
-      } else {
-        emptyMsg.textContent = t("emptyFiltered");
-        emptyBtn.textContent = t("emptyClearFiltersBtn");
-        emptyBtn.className = "btn btn-sm";
-        emptyBtn.setAttribute("data-empty-action", "clear-filters");
-      }
-    }
+    renderEmptyState(rows);
 
     let allFilteredSelected = rows.length > 0;
     for (let i = 0; i < rows.length; i++) {
@@ -3478,6 +3504,12 @@
   }
 
   function openCreateModal() {
+    if (!state.networkConfigured) {
+      showToast(t("toastNeedIpv6First"), true);
+      openNetworkModal();
+      setModalAlert("networkAlert", t("networkNeedBeforeCreate"));
+      return;
+    }
     const hasProxies = state.proxies.length > 0;
     setModalAlert("createAlert", "");
     el("createStartPort").value = String(computeNextFreePort());
@@ -3878,6 +3910,8 @@
           showToast((err && err.message) || t("toastProxiesLoadFail"), true);
         }
       });
+    } else if (action === "configure-network") {
+      openNetworkModal();
     } else {
       openCreateModal();
     }
