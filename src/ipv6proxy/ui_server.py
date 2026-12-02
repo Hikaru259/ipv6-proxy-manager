@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
-import hmac
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -22,11 +20,9 @@ from .store import StoreError
 from .ui_auth import (
     COOKIE_NAME,
     MIN_ADMIN_PASSWORD_LEN,
-    RESET_CODE_TTL_SECONDS,
     LoginRateLimiter,
     UiAuthNotConfiguredError,
     build_tls_context,
-    send_smtp_email,
 )
 
 MAX_BODY_BYTES = 65536
@@ -115,57 +111,6 @@ def _resolve_proxy_host(public_ipv4: str, bind_ipv4: str) -> str:
     if bind_ipv4.strip() and bind_ipv4.strip() != "0.0.0.0":
         return bind_ipv4.strip()
     return "127.0.0.1"
-
-
-def _sanitize_header_text(value: str) -> str:
-    return value.replace("\r", " ").replace("\n", " ").strip()
-
-
-def _build_reset_email(
-    username: str,
-    vps_host: str,
-    code: str,
-    lang: str,
-) -> tuple[str, str]:
-    safe_host = _sanitize_header_text(vps_host)
-    if lang == "en":
-        subject = f"[IPv6Proxy] Password Reset Code ({safe_host})"
-        body = (
-            f"Hello {username},\n\n"
-            f"A password reset was requested for the IPv6Proxy Web UI on VPS {safe_host}.\n\n"
-            f"Reset code: {code}\n"
-            "This code expires in 15 minutes and can only be used once.\n\n"
-            "If you did not request this reset, you can safely ignore this email."
-        )
-    else:
-        subject = f"[IPv6Proxy] Ma khoi phuc mat khau ({safe_host})"
-        body = (
-            f"Xin chao {username},\n\n"
-            f"He thong da nhan duoc yeu cau dat lai mat khau Web UI IPv6Proxy tren VPS {safe_host}.\n\n"
-            f"Ma xac nhan: {code}\n"
-            "Ma nay co hieu luc trong 15 phut va chi su dung duoc mot lan.\n\n"
-            "Neu ban khong thuc hien yeu cau nay, vui long bo qua email nay."
-        )
-    return subject, body
-
-
-def _build_test_email(username: str, vps_host: str, lang: str) -> tuple[str, str]:
-    safe_host = _sanitize_header_text(vps_host)
-    if lang == "en":
-        subject = f"[IPv6Proxy] Recovery Email Test ({safe_host})"
-        body = (
-            f"Hello {username},\n\n"
-            f"This is a test email from IPv6Proxy Web UI on VPS {safe_host}.\n"
-            "Your SMTP recovery configuration is working properly."
-        )
-    else:
-        subject = f"[IPv6Proxy] Kiem tra email khoi phuc ({safe_host})"
-        body = (
-            f"Xin chao {username},\n\n"
-            f"Day la email kiem tra tu Web UI IPv6Proxy tren VPS {safe_host}.\n"
-            "Cau hinh SMTP khoi phuc mat khau dang hoat dong binh thuong."
-        )
-    return subject, body
 
 
 class _BodyTooLargeError(ValueError):
@@ -307,13 +252,6 @@ class _ProxyUiRequestHandler(BaseHTTPRequestHandler):
             )
             return
 
-        if path == "/api/auth/recovery-status":
-            self._send_json(
-                HTTPStatus.OK,
-                {"recovery_configured": self.server.ui_auth.is_recovery_configured()},
-            )
-            return
-
         session = self._require_session()
         if session is None:
             return
@@ -329,14 +267,6 @@ class _ProxyUiRequestHandler(BaseHTTPRequestHandler):
                     }
                 )
                 self._send_json(HTTPStatus.OK, status_payload)
-                return
-
-            if path == "/api/account/recovery":
-                rec = self.server.ui_auth.get_recovery_config(include_secret=False)
-                self._send_json(
-                    HTTPStatus.OK,
-                    {"configured": rec is not None, "recovery": rec},
-                )
                 return
 
             if path == "/api/proxies":
@@ -410,14 +340,6 @@ class _ProxyUiRequestHandler(BaseHTTPRequestHandler):
 
         if path == "/api/login":
             self._handle_login()
-            return
-
-        if path == "/api/auth/forgot-password":
-            self._handle_forgot_password()
-            return
-
-        if path == "/api/auth/reset-password":
-            self._handle_reset_password()
             return
 
         if not path.startswith("/api/"):
@@ -619,58 +541,6 @@ class _ProxyUiRequestHandler(BaseHTTPRequestHandler):
                 )
                 return
 
-            if path == "/api/account/recovery":
-                clear_flag = body.get("clear", False)
-                if not isinstance(clear_flag, bool):
-                    raise ValueError("Field 'clear' must be a boolean")
-                with self.server.mutation_lock:
-                    if clear_flag is True:
-                        self.server.ui_auth.set_recovery_config(None)
-                        self._send_json(
-                            HTTPStatus.OK,
-                            {"ok": True, "configured": False, "recovery": None},
-                        )
-                        return
-                    saved = self.server.ui_auth.set_recovery_config(body)
-                self._send_json(
-                    HTTPStatus.OK,
-                    {"ok": True, "configured": True, "recovery": saved},
-                )
-                return
-
-            if path == "/api/account/recovery/test":
-                recovery = self.server.ui_auth.get_recovery_config(include_secret=True)
-                if recovery is None:
-                    self._send_json(
-                        HTTPStatus.BAD_REQUEST,
-                        {"error": "Recovery email is not configured"},
-                    )
-                    return
-                raw_lang = body.get("lang", "vi")
-                lang = raw_lang.strip().lower() if isinstance(raw_lang, str) else "vi"
-                config = self.server.manager.store.load_config()
-                vps_host = _resolve_proxy_host(config.public_ipv4, config.bind_ipv4)
-                username = self.server.ui_auth.get_username()
-                subject, body_text = _build_test_email(username, vps_host, lang)
-                try:
-                    self.server.email_sender(
-                        recovery,
-                        to_email=recovery["recovery_email"],
-                        subject=subject,
-                        body_text=body_text,
-                    )
-                except Exception as exc:
-                    self._send_json(
-                        HTTPStatus.BAD_GATEWAY,
-                        {"error": f"SMTP test failed: {exc}"},
-                    )
-                    return
-                self._send_json(
-                    HTTPStatus.OK,
-                    {"ok": True, "to": recovery["recovery_email"]},
-                )
-                return
-
             self._send_json(HTTPStatus.NOT_FOUND, {"error": "API endpoint not found"})
         except (ProxyServiceError, ValueError) as exc:
             self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
@@ -797,159 +667,6 @@ class _ProxyUiRequestHandler(BaseHTTPRequestHandler):
             extra_headers=[("Set-Cookie", cookie)],
         )
 
-    def _handle_forgot_password(self) -> None:
-        client_ip = self._client_ip()
-        allowed, retry_after = self.server.forgot_rate_limiter.check_allowed(client_ip)
-        if not allowed:
-            self._send_json(
-                HTTPStatus.TOO_MANY_REQUESTS,
-                {
-                    "error": "Too many password reset requests. Try again later.",
-                    "retry_after": retry_after,
-                },
-                extra_headers=[("Retry-After", str(retry_after))],
-            )
-            return
-
-        try:
-            body = self._read_json_body()
-        except _BodyTooLargeError as exc:
-            self._send_json(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": str(exc)})
-            return
-        except ValueError as exc:
-            self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
-            return
-
-        email = body.get("email")
-        if (
-            not isinstance(email, str)
-            or not email.strip()
-            or "@" not in email
-            or "\r" in email
-            or "\n" in email
-        ):
-            self._send_json(
-                HTTPStatus.BAD_REQUEST,
-                {"error": "A valid email address is required"},
-            )
-            return
-
-        recovery = self.server.ui_auth.get_recovery_config(include_secret=True)
-        if recovery is None:
-            self._send_json(
-                HTTPStatus.BAD_REQUEST,
-                {
-                    "error": "Recovery email is not configured on this server.",
-                    "recovery_configured": False,
-                },
-            )
-            return
-
-        self.server.forgot_rate_limiter.record_failure(client_ip)
-
-        submitted_norm = email.strip().lower().encode("utf-8")
-        stored_norm = recovery["recovery_email"].strip().lower().encode("utf-8")
-        if not hmac.compare_digest(submitted_norm, stored_norm):
-            self._send_json(
-                HTTPStatus.OK,
-                {"ok": True, "expires_in": RESET_CODE_TTL_SECONDS},
-            )
-            return
-
-        raw_lang = body.get("lang", "vi")
-        lang = raw_lang.strip().lower() if isinstance(raw_lang, str) else "vi"
-        config = self.server.manager.store.load_config()
-        vps_host = _resolve_proxy_host(config.public_ipv4, config.bind_ipv4)
-
-        with self.server.mutation_lock:
-            username = self.server.ui_auth.get_username()
-            code, ttl = self.server.ui_auth.create_reset_code()
-            subject, body_text = _build_reset_email(username, vps_host, code, lang)
-            try:
-                self.server.email_sender(
-                    recovery,
-                    to_email=recovery["recovery_email"],
-                    subject=subject,
-                    body_text=body_text,
-                )
-            except Exception as exc:
-                self.server.ui_auth.clear_reset_code()
-                self._send_json(
-                    HTTPStatus.BAD_GATEWAY,
-                    {"error": f"Failed to send recovery email: {exc}"},
-                )
-                return
-
-        self._send_json(HTTPStatus.OK, {"ok": True, "expires_in": ttl})
-
-    def _handle_reset_password(self) -> None:
-        client_ip = self._client_ip()
-        allowed, retry_after = self.server.reset_rate_limiter.check_allowed(client_ip)
-        if not allowed:
-            self._send_json(
-                HTTPStatus.TOO_MANY_REQUESTS,
-                {
-                    "error": "Too many failed reset attempts. Try again later.",
-                    "retry_after": retry_after,
-                },
-                extra_headers=[("Retry-After", str(retry_after))],
-            )
-            return
-
-        try:
-            body = self._read_json_body()
-        except _BodyTooLargeError as exc:
-            self._send_json(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": str(exc)})
-            return
-        except ValueError as exc:
-            self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
-            return
-
-        code = body.get("code")
-        new_password = body.get("new_password")
-        if not isinstance(code, str) or not code.strip():
-            self._send_json(
-                HTTPStatus.BAD_REQUEST,
-                {"error": "Field 'code' must be a non-empty string"},
-            )
-            return
-        if not isinstance(new_password, str) or len(new_password) < MIN_ADMIN_PASSWORD_LEN:
-            self._send_json(
-                HTTPStatus.BAD_REQUEST,
-                {
-                    "error": f"Admin password must be at least {MIN_ADMIN_PASSWORD_LEN} characters"
-                },
-            )
-            return
-
-        with self.server.mutation_lock:
-            verified = self.server.ui_auth.verify_and_consume_reset_code(code)
-            if not verified:
-                locked, lock_retry = self.server.reset_rate_limiter.record_failure(
-                    client_ip
-                )
-                if locked:
-                    self._send_json(
-                        HTTPStatus.TOO_MANY_REQUESTS,
-                        {
-                            "error": "Too many failed reset attempts. Try again later.",
-                            "retry_after": lock_retry,
-                        },
-                        extra_headers=[("Retry-After", str(lock_retry))],
-                    )
-                    return
-                self._send_json(
-                    HTTPStatus.BAD_REQUEST,
-                    {"error": "Invalid or expired reset code"},
-                )
-                return
-
-            self.server.reset_rate_limiter.record_success(client_ip)
-            username = self.server.ui_auth.get_username()
-            self.server.ui_auth.set_admin_credentials(username, new_password)
-
-        self._send_json(HTTPStatus.OK, {"ok": True, "username": username})
-
 
 class ProxyUiServer(ThreadingHTTPServer):
     """Threaded HTTP/HTTPS server for the IPv6 proxy dashboard and REST API."""
@@ -965,7 +682,6 @@ class ProxyUiServer(ThreadingHTTPServer):
         rate_limiter: LoginRateLimiter | None = None,
         tls_context: ssl.SSLContext | None = None,
         request_timeout: float = DEFAULT_REQUEST_TIMEOUT,
-        email_sender: Callable[..., None] | None = None,
     ) -> None:
         if not manager.ui_auth.is_configured():
             raise UiAuthNotConfiguredError(
@@ -975,19 +691,6 @@ class ProxyUiServer(ThreadingHTTPServer):
         self.ui_auth = manager.ui_auth
         self.rate_limiter = (
             rate_limiter if rate_limiter is not None else LoginRateLimiter()
-        )
-        self.forgot_rate_limiter = LoginRateLimiter(
-            max_failures=3,
-            window_seconds=900.0,
-            lockout_seconds=900.0,
-        )
-        self.reset_rate_limiter = LoginRateLimiter(
-            max_failures=5,
-            window_seconds=900.0,
-            lockout_seconds=900.0,
-        )
-        self.email_sender: Callable[..., None] = (
-            email_sender if email_sender is not None else send_smtp_email
         )
         self.tls_context = tls_context
         self.tls_enabled = tls_context is not None
@@ -1037,7 +740,6 @@ def create_ui_server(
     cert_path: str | Path | None = None,
     key_path: str | Path | None = None,
     rate_limiter: LoginRateLimiter | None = None,
-    email_sender: Callable[..., None] | None = None,
 ) -> ProxyUiServer:
     """Create a configured ProxyUiServer bound to host:port with mandatory auth."""
     if not manager.ui_auth.is_configured():
@@ -1056,7 +758,6 @@ def create_ui_server(
         manager,
         rate_limiter=rate_limiter,
         tls_context=tls_context,
-        email_sender=email_sender,
     )
 
 
