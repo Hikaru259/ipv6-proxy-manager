@@ -96,8 +96,8 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "err_prefix": "Lỗi",
         "menu_title": "        IPv6 Proxy Manager (ipv6proxy)    ",
         "menu_1": " 1. Kiểm tra & Bật IPv6 / Trạng thái hệ thống",
-        "menu_2": " 2. Cấu hình IPv6 chính / Subnet / Gateway",
-        "menu_3": " 3. Quản lý Web UI (dùng giao diện web để tạo & quản lý Proxy dễ dàng)",
+        "menu_2": " 2. Quản lý Web UI (khuyên dùng: bật Web UI để khai báo IPv6 & tạo Proxy dễ dàng)",
+        "menu_3": " 3. Cấu hình IPv6 chính / Netmask / Gateway (dòng lệnh)",
         "menu_4": " 4. Tạo hàng loạt IPv6 Proxy",
         "menu_5": " 5. Xem & Xuất danh sách Proxy",
         "menu_6": " 6. Đổi User/Pass hoặc chế độ xác thực Proxy",
@@ -114,14 +114,18 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "menu_invalid_choice": "Lựa chọn không hợp lệ: {choice!r}",
         "menu_default_suffix": " (Enter = mặc định: {default})",
         "menu_subnet": "Subnet CIDR (Enter = tự động)",
-        "menu_gateway": "Gateway IPv6 (vd: 2604:6280:105:6c::1, Enter = tự động)",
+        "menu_net_provider_note": "Nhập 3 thông tin IPv6 bên dưới (bắt buộc — lấy thông tin từ nhà cung cấp IP / VPS):",
+        "menu_gateway": "Gateway IPv6 (vd: 2604:6280:105:6c::1 — lấy thông tin từ nhà cung cấp IP)",
         "menu_iface": "Network interface (Enter = tự động)",
         "menu_mode_hint": "  Ghi chú Routing mode: local-route-ndppd = tự phản hồi NDP, khuyên dùng cho nhiều IPv6 | local-route = nhà mạng đã route thẳng subnet | interface-addr = gắn từng IP /128 lên card mạng",
         "menu_mode": "Routing mode (local-route-ndppd/local-route/interface-addr, Enter = mặc định)",
         "menu_pub_v4": "Public IPv4 (Enter = tự động)",
         "menu_bind_v4": "Bind IPv4 (Enter = tự động)",
-        "menu_prim_v6": "IPv6 chính (vd: 2604:6280:105:6c:218::1, Enter = tự động)",
-        "menu_netmask": "Netmask / Prefix IPv6 (vd: 80 hoặc 64, Enter = tự động)",
+        "menu_prim_v6": "IPv6 chính (vd: 2604:6280:105:6c:218::1 — lấy thông tin từ nhà cung cấp IP)",
+        "menu_netmask": "Netmask / Prefix IPv6 (vd: 80 hoặc 64 — lấy thông tin từ nhà cung cấp IP)",
+        "menu_prim_v6_required": "Vui lòng nhập IPv6 chính (lấy thông tin từ nhà cung cấp IP).",
+        "menu_netmask_required": "Vui lòng nhập Netmask / Prefix IPv6 (vd: 80 hoặc 64 — lấy thông tin từ nhà cung cấp IP).",
+        "menu_gateway_required": "Vui lòng nhập Gateway IPv6 (lấy thông tin từ nhà cung cấp IP).",
         "menu_net_advanced_hint": "  (y = chỉnh tay card mạng/routing/IPv4 | N = tự động phát hiện)",
         "menu_net_advanced": "Cấu hình nâng cao (Card mạng / Routing mode / IPv4)? (y/N)",
         "menu_subnet_computed": "-> Tự động tính Subnet CIDR: {subnet}",
@@ -247,8 +251,8 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "err_prefix": "Error",
         "menu_title": "        IPv6 Proxy Manager (ipv6proxy)    ",
         "menu_1": " 1. Check & Enable IPv6 / System Status",
-        "menu_2": " 2. Configure Primary IPv6 / Subnet / Gateway",
-        "menu_3": " 3. Manage Web UI (use web interface to create & manage proxies easily)",
+        "menu_2": " 2. Manage Web UI (recommended: configure IPv6 & create proxies via browser)",
+        "menu_3": " 3. Configure Primary IPv6 / Netmask / Gateway (CLI)",
         "menu_4": " 4. Create IPv6 Proxies (Batch)",
         "menu_5": " 5. View & Export Proxy List",
         "menu_6": " 6. Change Proxy Auth / Credentials",
@@ -265,14 +269,18 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "menu_invalid_choice": "Invalid choice: {choice!r}",
         "menu_default_suffix": " (Enter = default: {default})",
         "menu_subnet": "Subnet CIDR (Enter = auto)",
-        "menu_gateway": "IPv6 Gateway (e.g. 2604:6280:105:6c::1, Enter = auto)",
+        "menu_net_provider_note": "Enter the 3 IPv6 fields below (required — obtain from your IP / VPS provider):",
+        "menu_gateway": "IPv6 Gateway (e.g. 2604:6280:105:6c::1 — from your IP provider)",
         "menu_iface": "Network interface (Enter = auto)",
         "menu_mode_hint": "  Routing mode guide: local-route-ndppd = auto NDP responder, recommended for many IPv6 | local-route = ISP routes subnet directly | interface-addr = bind each /128 IP to NIC",
         "menu_mode": "Routing mode (local-route-ndppd/local-route/interface-addr, Enter = default)",
         "menu_pub_v4": "Public IPv4 (Enter = auto)",
         "menu_bind_v4": "Bind IPv4 (Enter = auto)",
-        "menu_prim_v6": "Primary IPv6 (e.g. 2604:6280:105:6c:218::1, Enter = auto)",
-        "menu_netmask": "IPv6 Netmask / Prefix (e.g. 80 or 64, Enter = auto)",
+        "menu_prim_v6": "Primary IPv6 (e.g. 2604:6280:105:6c:218::1 — from your IP provider)",
+        "menu_netmask": "IPv6 Netmask / Prefix (e.g. 80 or 64 — from your IP provider)",
+        "menu_prim_v6_required": "Primary IPv6 is required (obtain from your IP provider).",
+        "menu_netmask_required": "IPv6 Netmask / Prefix is required (e.g. 80 or 64 — from your IP provider).",
+        "menu_gateway_required": "IPv6 Gateway is required (obtain from your IP provider).",
         "menu_net_advanced_hint": "  (y = manually configure interface/routing/IPv4 | N = auto-detect)",
         "menu_net_advanced": "Advanced options (Interface / Routing mode / IPv4)? (y/N)",
         "menu_subnet_computed": "-> Computed Subnet CIDR: {subnet}",
@@ -386,6 +394,22 @@ def _dump_json(payload: Any) -> str:
 def _write_line(stream: TextIO, text: str = "") -> None:
     stream.write(f"{text}\n")
     stream.flush()
+
+
+def _should_use_color(stream: TextIO) -> bool:
+    if os.environ.get("NO_COLOR") or os.environ.get("TERM") == "dumb":
+        return False
+    return bool(getattr(stream, "isatty", lambda: False)())
+
+
+def _write_error(stream: TextIO, text: str) -> None:
+    formatted = f"\033[1;31m{text}\033[0m" if _should_use_color(stream) else text
+    _write_line(stream, formatted)
+
+
+def _write_warn(stream: TextIO, text: str) -> None:
+    formatted = f"\033[1;33m{text}\033[0m" if _should_use_color(stream) else text
+    _write_line(stream, formatted)
 
 
 def _redact_secrets(text: str, secrets_list: Sequence[str]) -> str:
@@ -872,7 +896,7 @@ def _run_update(
             raise ProxyServiceError(
                 f"Insecure http:// URL rejected ({resolved_url!r}). Use https:// or pass --allow-insecure-http"
             )
-        _write_line(stderr, _t(lang, "update_http_warn"))
+        _write_warn(stderr, _t(lang, "update_http_warn"))
     elif not lower_url.startswith("https://"):
         raise ProxyServiceError(
             f"Unsupported URL scheme in {resolved_url!r}; only https:// (or http:// with --allow-insecure-http) is allowed"
@@ -1079,9 +1103,9 @@ def _handle_create(
             _t(lang, "created_proxies", count=len(res["created"]), total=res["total"]),
         )
         if args.auth_mode == "none":
-            _write_line(stdout, _t(lang, "warn_no_auth"))
+            _write_warn(stdout, _t(lang, "warn_no_auth"))
         for warn in res.get("warnings", []):
-            _write_line(stdout, f"[WARN] {warn}")
+            _write_warn(stdout, f"[WARN] {warn}")
     return 0
 
 
@@ -1188,7 +1212,7 @@ def _handle_passwd(
     else:
         _write_line(stdout, _t(lang, "updated_creds", count=len(res["updated"])))
         if effective_auth_mode == "none":
-            _write_line(stdout, _t(lang, "warn_no_auth"))
+            _write_warn(stdout, _t(lang, "warn_no_auth"))
     return 0
 
 
@@ -1499,58 +1523,6 @@ def run_interactive_menu(
                 status = manager.get_status()
                 _write_line(out, _format_status(status, lang=current_lang))
             elif choice == "2":
-                raw_primary = _menu_prompt_optional(inp, out, _t(current_lang, "menu_prim_v6"), lang=current_lang)
-                raw_netmask: str | None = None
-                if raw_primary is not None and "/" not in raw_primary:
-                    raw_netmask = _menu_prompt_optional(inp, out, _t(current_lang, "menu_netmask"), lang=current_lang)
-                gateway = _menu_prompt_optional(inp, out, _t(current_lang, "menu_gateway"), lang=current_lang)
-                _write_line(out, _t(current_lang, "menu_net_advanced_hint"))
-                adv = _menu_prompt(
-                    inp,
-                    out,
-                    _t(current_lang, "menu_net_advanced"),
-                    default="N",
-                    lang=current_lang,
-                )
-                prim_v6, computed_subnet = _resolve_ipv6_and_subnet(raw_primary, raw_netmask, None)
-                adv_subnet: str | None = None
-                iface: str | None = None
-                mode: str | None = None
-                pub_v4: str | None = None
-                bind_v4: str | None = None
-                if adv.strip().lower() in {"y", "yes"}:
-                    if computed_subnet is None:
-                        adv_subnet = _menu_prompt_optional(inp, out, _t(current_lang, "menu_subnet"), lang=current_lang)
-                    iface = _menu_prompt_optional(inp, out, _t(current_lang, "menu_iface"), lang=current_lang)
-                    _write_line(out, _t(current_lang, "menu_mode_hint"))
-                    mode = _menu_prompt_optional(inp, out, _t(current_lang, "menu_mode"), lang=current_lang)
-                    pub_v4 = _menu_prompt_optional(inp, out, _t(current_lang, "menu_pub_v4"), lang=current_lang)
-                    bind_v4 = _menu_prompt_optional(inp, out, _t(current_lang, "menu_bind_v4"), lang=current_lang)
-                prim_v6, subnet = _resolve_ipv6_and_subnet(raw_primary, raw_netmask, adv_subnet)
-                if subnet is not None and adv_subnet is None:
-                    _write_line(out, _t(current_lang, "menu_subnet_computed", subnet=subnet))
-                cfg = manager.setup_network(
-                    subnet_cidr=subnet,
-                    gateway_ipv6=gateway,
-                    interface=iface,
-                    routing_mode=mode,
-                    public_ipv4=pub_v4,
-                    bind_ipv4=bind_v4,
-                    primary_ipv6=prim_v6,
-                    enable_ipv6_flag=True,
-                    probe_public_ipv4=True,
-                )
-                _write_line(
-                    out,
-                    _t(
-                        current_lang,
-                        "menu_net_saved",
-                        iface=cfg.interface,
-                        subnet=cfg.subnet_cidr,
-                        mode=cfg.routing_mode,
-                    ),
-                )
-            elif choice == "3":
                 _write_line(out, _t(current_lang, "menu_ui_bar"))
                 sub = _menu_prompt(inp, out, _t(current_lang, "menu_ui_choice"), default="0", lang=current_lang)
                 if sub == "1":
@@ -1640,6 +1612,65 @@ def run_interactive_menu(
                         raise ProxyServiceError(_t(current_lang, "menu_ui_pw_mismatch"))
                     manager.set_ui_password(user, password)
                     _write_line(out, _t(current_lang, "menu_ui_pw_done", user=user))
+            elif choice == "3":
+                _write_line(out, _t(current_lang, "menu_net_provider_note"))
+                raw_primary = _menu_prompt(inp, out, _t(current_lang, "menu_prim_v6"), lang=current_lang)
+                if not raw_primary:
+                    raise ProxyServiceError(_t(current_lang, "menu_prim_v6_required"))
+                raw_netmask: str | None = None
+                if "/" not in raw_primary:
+                    raw_netmask = _menu_prompt(inp, out, _t(current_lang, "menu_netmask"), lang=current_lang)
+                    if not raw_netmask:
+                        raise ProxyServiceError(_t(current_lang, "menu_netmask_required"))
+                gateway = _menu_prompt(inp, out, _t(current_lang, "menu_gateway"), lang=current_lang)
+                if not gateway:
+                    raise ProxyServiceError(_t(current_lang, "menu_gateway_required"))
+                _write_line(out, _t(current_lang, "menu_net_advanced_hint"))
+                adv = _menu_prompt(
+                    inp,
+                    out,
+                    _t(current_lang, "menu_net_advanced"),
+                    default="N",
+                    lang=current_lang,
+                )
+                prim_v6, computed_subnet = _resolve_ipv6_and_subnet(raw_primary, raw_netmask, None)
+                adv_subnet: str | None = None
+                iface: str | None = None
+                mode: str | None = None
+                pub_v4: str | None = None
+                bind_v4: str | None = None
+                if adv.strip().lower() in {"y", "yes"}:
+                    if computed_subnet is None:
+                        adv_subnet = _menu_prompt_optional(inp, out, _t(current_lang, "menu_subnet"), lang=current_lang)
+                    iface = _menu_prompt_optional(inp, out, _t(current_lang, "menu_iface"), lang=current_lang)
+                    _write_line(out, _t(current_lang, "menu_mode_hint"))
+                    mode = _menu_prompt_optional(inp, out, _t(current_lang, "menu_mode"), lang=current_lang)
+                    pub_v4 = _menu_prompt_optional(inp, out, _t(current_lang, "menu_pub_v4"), lang=current_lang)
+                    bind_v4 = _menu_prompt_optional(inp, out, _t(current_lang, "menu_bind_v4"), lang=current_lang)
+                prim_v6, subnet = _resolve_ipv6_and_subnet(raw_primary, raw_netmask, adv_subnet)
+                if subnet is not None and adv_subnet is None:
+                    _write_line(out, _t(current_lang, "menu_subnet_computed", subnet=subnet))
+                cfg = manager.setup_network(
+                    subnet_cidr=subnet,
+                    gateway_ipv6=gateway,
+                    interface=iface,
+                    routing_mode=mode,
+                    public_ipv4=pub_v4,
+                    bind_ipv4=bind_v4,
+                    primary_ipv6=prim_v6,
+                    enable_ipv6_flag=True,
+                    probe_public_ipv4=True,
+                )
+                _write_line(
+                    out,
+                    _t(
+                        current_lang,
+                        "menu_net_saved",
+                        iface=cfg.interface,
+                        subnet=cfg.subnet_cidr,
+                        mode=cfg.routing_mode,
+                    ),
+                )
             elif choice == "4":
                 raw_count = _menu_prompt(inp, out, _t(current_lang, "menu_count"), lang=current_lang)
                 if not raw_count.isdigit():
@@ -1680,7 +1711,7 @@ def run_interactive_menu(
                     raw_pw = _menu_prompt_secret(inp, out, _t(current_lang, "menu_pass_opt"), secrets_list)
                     shared_pass = raw_pw if raw_pw else None
                 elif auth_mode == "none":
-                    _write_line(out, _t(current_lang, "warn_no_auth"))
+                    _write_warn(out, _t(current_lang, "warn_no_auth"))
                 _write_line(out, _t(current_lang, "menu_replace_hint"))
                 replace_ans = _menu_prompt(
                     inp,
@@ -1728,7 +1759,7 @@ def run_interactive_menu(
                     res = manager.update_credentials(ports=ports, random_per_proxy=True, auth_mode="random")
                 elif auth_mode == "none":
                     res = manager.update_credentials(ports=ports, auth_mode="none")
-                    _write_line(out, _t(current_lang, "warn_no_auth"))
+                    _write_warn(out, _t(current_lang, "warn_no_auth"))
                 else:
                     new_user = _menu_prompt_optional(inp, out, _t(current_lang, "menu_new_user"), lang=current_lang)
                     raw_pw = _menu_prompt_secret(inp, out, _t(current_lang, "menu_new_pass"), secrets_list)
@@ -1821,7 +1852,7 @@ def run_interactive_menu(
                 )
                 return 0
             else:
-                _write_line(err, _t(current_lang, "menu_invalid_choice", choice=choice))
+                _write_error(err, _t(current_lang, "menu_invalid_choice", choice=choice))
         except _MenuEOF:
             return 0
         except (
@@ -1836,7 +1867,7 @@ def run_interactive_menu(
             ValueError,
             OSError,
         ) as exc:
-            _write_line(err, f"[ERROR] {_redact_secrets(str(exc), secrets_list)}")
+            _write_error(err, f"[ERROR] {_redact_secrets(str(exc), secrets_list)}")
 
 
 def main(
@@ -1931,7 +1962,7 @@ def main(
             return 0
         if cmd == "uninstall":
             return _handle_uninstall(args, mgr, stdin, out, lang=lang)
-        _write_line(err, _t(lang, "unknown_cmd", cmd=cmd))
+        _write_error(err, _t(lang, "unknown_cmd", cmd=cmd))
         return 2
     except (
         ProxyServiceError,
@@ -1945,7 +1976,7 @@ def main(
         ValueError,
         OSError,
     ) as exc:
-        _write_line(err, f"{_t(lang, 'err_prefix')}: {_redact_secrets(str(exc), secrets_list)}")
+        _write_error(err, f"{_t(lang, 'err_prefix')}: {_redact_secrets(str(exc), secrets_list)}")
         return 1
 
 

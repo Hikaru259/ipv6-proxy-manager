@@ -18,7 +18,7 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 from ipv6proxy import NDPPD_CFG, THREEPROXY_CFG
-from ipv6proxy.cli import _resolve_ipv6_and_subnet, build_parser, main
+from ipv6proxy.cli import _resolve_ipv6_and_subnet, _write_error, _write_warn, build_parser, main
 from ipv6proxy.engine_3proxy import ProxyApplyError
 from ipv6proxy.firewall import TAG_PROXY_PORT, TAG_SSH_GUARD, TAG_UI_PORT
 from ipv6proxy.models import CheckResult
@@ -918,7 +918,8 @@ class TestCliSubcommandsAndMenu(unittest.TestCase):
         rc = main([], manager=self.mgr, stdin=stdin, stdout=stdout, stderr=stderr)
         self.assertEqual(rc, 0, stderr.getvalue())
         output = stdout.getvalue()
-        self.assertIn(" 3. Quản lý Web UI (dùng giao diện web để tạo & quản lý Proxy dễ dàng)", output)
+        self.assertIn(" 2. Quản lý Web UI (khuyên dùng: bật Web UI để khai báo IPv6 & tạo Proxy dễ dàng)", output)
+        self.assertIn(" 3. Cấu hình IPv6 chính / Netmask / Gateway (dòng lệnh)", output)
         self.assertIn(" 4. Tạo hàng loạt IPv6 Proxy", output)
         self.assertIn(" 5. Xem & Xuất danh sách Proxy", output)
         self.assertIn(" 9. Xóa Proxy", output)
@@ -982,7 +983,8 @@ class TestCliSubcommandsAndMenu(unittest.TestCase):
         menu_out = stdout.getvalue()
         self.assertIn("12. Chuyển ngôn ngữ -> English (EN)", menu_out)
         self.assertIn("Language switched to English (EN).", menu_out)
-        self.assertIn(" 3. Manage Web UI (use web interface to create & manage proxies easily)", menu_out)
+        self.assertIn(" 2. Manage Web UI (recommended: configure IPv6 & create proxies via browser)", menu_out)
+        self.assertIn(" 3. Configure Primary IPv6 / Netmask / Gateway (CLI)", menu_out)
         self.assertIn("11. Uninstall Completely", menu_out)
         self.assertIn("12. Switch language -> Tiếng Việt (VI)", menu_out)
         self.assertIn("Đã chuyển ngôn ngữ sang Tiếng Việt (VI).", menu_out)
@@ -1130,12 +1132,14 @@ class TestCliSubcommandsAndMenu(unittest.TestCase):
 
     def test_interactive_menu_net_setup_three_fields_and_cidr_shortcut(self) -> None:
         # Flow 1: enter primary IPv6, netmask 80, gateway, N for advanced
-        stdin = io.StringIO("2\n2604:6280:105:6c:218::1\n80\n2604:6280:105:6c::1\nN\n0\n")
+        stdin = io.StringIO("3\n2604:6280:105:6c:218::1\n80\n2604:6280:105:6c::1\nN\n0\n")
         stdout, stderr = io.StringIO(), io.StringIO()
         rc = main(["menu", "--lang", "en"], manager=self.mgr, stdin=stdin, stdout=stdout, stderr=stderr)
         self.assertEqual(rc, 0, stderr.getvalue())
         out_text = stdout.getvalue()
-        self.assertIn("IPv6 Netmask / Prefix", out_text)
+        self.assertIn("Enter the 3 IPv6 fields below (required — obtain from your IP / VPS provider):", out_text)
+        self.assertIn("IPv6 Netmask / Prefix (e.g. 80 or 64 — from your IP provider)", out_text)
+        self.assertNotIn("Enter = auto", out_text)
         self.assertIn("Computed Subnet CIDR: 2604:6280:105:6c:218::/80", out_text)
         cfg = self.store.load_config()
         self.assertEqual(cfg.subnet_cidr, "2604:6280:105:6c:218::/80")
@@ -1143,7 +1147,7 @@ class TestCliSubcommandsAndMenu(unittest.TestCase):
         self.assertEqual(cfg.gateway_ipv6, "2604:6280:105:6c::1")
 
         # Flow 2: enter primary IPv6 with /80 CIDR directly -> skips netmask prompt
-        stdin = io.StringIO("2\n2604:6280:105:6c:218::1/80\n2604:6280:105:6c::1\nN\n0\n")
+        stdin = io.StringIO("3\n2604:6280:105:6c:218::1/80\n2604:6280:105:6c::1\nN\n0\n")
         stdout, stderr = io.StringIO(), io.StringIO()
         rc = main(["menu", "--lang", "en"], manager=self.mgr, stdin=stdin, stdout=stdout, stderr=stderr)
         self.assertEqual(rc, 0, stderr.getvalue())
@@ -1154,6 +1158,89 @@ class TestCliSubcommandsAndMenu(unittest.TestCase):
         self.assertEqual(cfg.subnet_cidr, "2604:6280:105:6c:218::/80")
         self.assertEqual(cfg.primary_ipv6, "2604:6280:105:6c:218::1")
         self.assertEqual(cfg.gateway_ipv6, "2604:6280:105:6c::1")
+
+    def test_interactive_menu_net_setup_requires_primary_netmask_and_gateway(self) -> None:
+        with mock.patch.object(self.mgr, "setup_network") as mock_setup:
+            # 1. Blank Primary IPv6 (EN)
+            stdin = io.StringIO("3\n\n0\n")
+            stdout, stderr = io.StringIO(), io.StringIO()
+            rc = main(["menu", "--lang", "en"], manager=self.mgr, stdin=stdin, stdout=stdout, stderr=stderr)
+            self.assertEqual(rc, 0)
+            self.assertIn("[ERROR] Primary IPv6 is required (obtain from your IP provider).", stderr.getvalue())
+            mock_setup.assert_not_called()
+
+            # 2. Blank Netmask / Prefix (EN)
+            stdin = io.StringIO("3\n2604:6280:105:6c:218::1\n\n0\n")
+            stdout, stderr = io.StringIO(), io.StringIO()
+            rc = main(["menu", "--lang", "en"], manager=self.mgr, stdin=stdin, stdout=stdout, stderr=stderr)
+            self.assertEqual(rc, 0)
+            self.assertIn("[ERROR] IPv6 Netmask / Prefix is required (e.g. 80 or 64 — from your IP provider).", stderr.getvalue())
+            mock_setup.assert_not_called()
+
+            # 3. Blank Gateway (EN)
+            stdin = io.StringIO("3\n2604:6280:105:6c:218::1\n80\n\n0\n")
+            stdout, stderr = io.StringIO(), io.StringIO()
+            rc = main(["menu", "--lang", "en"], manager=self.mgr, stdin=stdin, stdout=stdout, stderr=stderr)
+            self.assertEqual(rc, 0)
+            self.assertIn("[ERROR] IPv6 Gateway is required (obtain from your IP provider).", stderr.getvalue())
+            mock_setup.assert_not_called()
+
+            # 4. Vietnamese prompts & required errors
+            stdin = io.StringIO("3\n\n0\n")
+            stdout, stderr = io.StringIO(), io.StringIO()
+            rc = main(["menu", "--lang", "vi"], manager=self.mgr, stdin=stdin, stdout=stdout, stderr=stderr)
+            self.assertEqual(rc, 0)
+            self.assertIn("Nhập 3 thông tin IPv6 bên dưới (bắt buộc — lấy thông tin từ nhà cung cấp IP / VPS):", stdout.getvalue())
+            self.assertIn("lấy thông tin từ nhà cung cấp IP", stdout.getvalue())
+            self.assertNotIn("Enter = tự động", stdout.getvalue())
+            self.assertIn("[ERROR] Vui lòng nhập IPv6 chính (lấy thông tin từ nhà cung cấp IP).", stderr.getvalue())
+            mock_setup.assert_not_called()
+
+    def test_ansi_error_and_warning_formatting_respects_tty_and_no_color(self) -> None:
+        class _FakeTtyStream(io.StringIO):
+            def isatty(self) -> bool:
+                return True
+
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("NO_COLOR", None)
+            os.environ.pop("TERM", None)
+
+            tty_err = _FakeTtyStream()
+            _write_error(tty_err, "[ERROR] failed")
+            self.assertEqual(tty_err.getvalue(), "\033[1;31m[ERROR] failed\033[0m\n")
+
+            tty_warn = _FakeTtyStream()
+            _write_warn(tty_warn, "[WARN] open proxy")
+            self.assertEqual(tty_warn.getvalue(), "\033[1;33m[WARN] open proxy\033[0m\n")
+
+            plain_err = io.StringIO()
+            _write_error(plain_err, "[ERROR] failed")
+            self.assertEqual(plain_err.getvalue(), "[ERROR] failed\n")
+
+            plain_warn = io.StringIO()
+            _write_warn(plain_warn, "[WARN] open proxy")
+            self.assertEqual(plain_warn.getvalue(), "[WARN] open proxy\n")
+
+            # Interactive menu error on TTY stderr uses bold red
+            stdin = io.StringIO("3\n\n0\n")
+            tty_menu_out, tty_menu_err = io.StringIO(), _FakeTtyStream()
+            rc = main(["menu", "--lang", "en"], manager=self.mgr, stdin=stdin, stdout=tty_menu_out, stderr=tty_menu_err)
+            self.assertEqual(rc, 0)
+            self.assertIn("\033[1;31m[ERROR] Primary IPv6 is required", tty_menu_err.getvalue())
+
+        with mock.patch.dict(os.environ, {"NO_COLOR": "1"}):
+            tty_no_color_err = _FakeTtyStream()
+            _write_error(tty_no_color_err, "[ERROR] failed")
+            self.assertEqual(tty_no_color_err.getvalue(), "[ERROR] failed\n")
+
+            tty_no_color_warn = _FakeTtyStream()
+            _write_warn(tty_no_color_warn, "[WARN] open proxy")
+            self.assertEqual(tty_no_color_warn.getvalue(), "[WARN] open proxy\n")
+
+        with mock.patch.dict(os.environ, {"TERM": "dumb"}):
+            tty_dumb_err = _FakeTtyStream()
+            _write_error(tty_dumb_err, "[ERROR] failed")
+            self.assertEqual(tty_dumb_err.getvalue(), "[ERROR] failed\n")
 
     def test_interactive_menu_ui_enable_defaults_to_vps_ipv4_and_confirms_password(self) -> None:
         # Configure network with bind_ipv4="0.0.0.0" and public_ipv4="198.51.100.42"
@@ -1169,7 +1256,7 @@ class TestCliSubcommandsAndMenu(unittest.TestCase):
         )
 
         # First: mismatched confirmation password -> rejected cleanly without enabling UI
-        stdin_bad = io.StringIO("3\n1\n\n8443\nadmin\nStrongUiPass123\nWrongConfirm123\n0\n")
+        stdin_bad = io.StringIO("2\n1\n\n8443\nadmin\nStrongUiPass123\nWrongConfirm123\n0\n")
         out_bad, err_bad = io.StringIO(), io.StringIO()
         rc_bad = main(["menu", "--lang", "en"], manager=self.mgr, stdin=stdin_bad, stdout=out_bad, stderr=err_bad)
         self.assertEqual(rc_bad, 0)
@@ -1179,7 +1266,7 @@ class TestCliSubcommandsAndMenu(unittest.TestCase):
 
         # Second: matching confirmation password, accept default bind/port/user/TLS
         self.runner.commands.clear()
-        stdin_ok = io.StringIO("3\n1\n\n\n\nStrongUiPass123\nStrongUiPass123\n\n0\n")
+        stdin_ok = io.StringIO("2\n1\n\n\n\nStrongUiPass123\nStrongUiPass123\n\n0\n")
         out_ok, err_ok = io.StringIO(), io.StringIO()
         rc_ok = main(["menu", "--lang", "en"], manager=self.mgr, stdin=stdin_ok, stdout=out_ok, stderr=err_ok)
         self.assertEqual(rc_ok, 0, err_ok.getvalue())
@@ -1204,7 +1291,7 @@ class TestCliSubcommandsAndMenu(unittest.TestCase):
         # Also verify explicit non-wildcard bind_ipv4 takes precedence over public_ipv4
         cfg.bind_ipv4 = "10.0.0.15"
         self.store.save_config(cfg)
-        stdin_bind = io.StringIO("3\n1\n\n9443\nops\nAnotherStrongPass1\nAnotherStrongPass1\nn\n0\n")
+        stdin_bind = io.StringIO("2\n1\n\n9443\nops\nAnotherStrongPass1\nAnotherStrongPass1\nn\n0\n")
         out_bind, err_bind = io.StringIO(), io.StringIO()
         rc_bind = main(["menu", "--lang", "en"], manager=self.mgr, stdin=stdin_bind, stdout=out_bind, stderr=err_bind)
         self.assertEqual(rc_bind, 0, err_bind.getvalue())
@@ -1230,7 +1317,7 @@ class TestCliSubcommandsAndMenu(unittest.TestCase):
         )
 
         # Mismatch rejects without rotating password
-        stdin_bad = io.StringIO("3\n3\nadmin\nRotatedPass123\nMismatchPass123\n0\n")
+        stdin_bad = io.StringIO("2\n3\nadmin\nRotatedPass123\nMismatchPass123\n0\n")
         out_bad, err_bad = io.StringIO(), io.StringIO()
         rc_bad = main(["menu", "--lang", "en"], manager=self.mgr, stdin=stdin_bad, stdout=out_bad, stderr=err_bad)
         self.assertEqual(rc_bad, 0)
@@ -1239,7 +1326,7 @@ class TestCliSubcommandsAndMenu(unittest.TestCase):
         self.assertFalse(self.ui_auth.verify_credentials("admin", "RotatedPass123"))
 
         # Matching confirmation updates password
-        stdin_ok = io.StringIO("3\n3\nadmin\nRotatedPass123\nRotatedPass123\n0\n")
+        stdin_ok = io.StringIO("2\n3\nadmin\nRotatedPass123\nRotatedPass123\n0\n")
         out_ok, err_ok = io.StringIO(), io.StringIO()
         rc_ok = main(["menu", "--lang", "en"], manager=self.mgr, stdin=stdin_ok, stdout=out_ok, stderr=err_ok)
         self.assertEqual(rc_ok, 0, err_ok.getvalue())

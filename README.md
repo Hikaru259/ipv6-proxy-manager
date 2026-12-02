@@ -168,8 +168,8 @@ Chạy `sudo ipv6proxy` (hoặc `sudo ipv6proxy menu` / `sudo ipv6proxy --lang e
 
 ```text
  1. Kiểm tra & Bật IPv6 / Trạng thái hệ thống
- 2. Cấu hình IPv6 chính / Subnet / Gateway
- 3. Quản lý Web UI (dùng giao diện web để tạo & quản lý Proxy dễ dàng)
+ 2. Quản lý Web UI (khuyên dùng: bật Web UI để khai báo IPv6 & tạo Proxy dễ dàng)
+ 3. Cấu hình IPv6 chính / Netmask / Gateway (dòng lệnh)
  4. Tạo hàng loạt IPv6 Proxy
  5. Xem & Xuất danh sách Proxy
  6. Đổi User/Pass hoặc chế độ xác thực Proxy
@@ -376,7 +376,7 @@ sudo ipv6proxy --lang en export --format ipv6:port:user:pass --output /root/ipv6
 ### 4. Interactive Menu & CLI Reference
 
 Run `sudo ipv6proxy --lang en` (or `sudo ipv6proxy menu --lang en`):
-- Options `1..11` cover system status, IPv6 network setup, Web UI management, batch proxy creation (`shared`/`random`/`none`), viewing/exporting, changing credentials/auth mode, IPv6 rotation, liveness checks, deleting proxies, updating, and uninstalling.
+- Options `1..11` cover system status, Web UI management, IPv6 network setup, batch proxy creation (`shared`/`random`/`none`), viewing/exporting, changing credentials/auth mode, IPv6 rotation, liveness checks, deleting proxies, updating, and uninstalling.
 - Option **`12`** switches the interactive menu language live between **Tiếng Việt (VI)** and **English (EN)**.
 - Global flags: `--lang {vi,en}` (defaults to `IPV6PROXY_LANG` or `vi`), `--version`, `-h/--help`.
 - JSON outputs (`--json`) keep stable English schema keys for automation regardless of `--lang`.

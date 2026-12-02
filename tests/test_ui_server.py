@@ -1034,6 +1034,190 @@ class TestProxyUiServerIntegration(unittest.TestCase):
         )
         self.assertEqual(st_login, 200)
 
+    def test_network_setup_endpoint(self) -> None:
+        self._configure_auth_and_network()
+        self.runner.add_response(
+            ["ip", "-6", "route", "show", "default"],
+            CommandResult(
+                0,
+                "default via fe80::1 dev ens3 proto ra metric 1024 pref medium\n",
+                "",
+            ),
+        )
+        self.runner.add_response(
+            ["ip", "-4", "-o", "addr", "show", "dev", "ens3", "scope", "global"],
+            CommandResult(
+                0,
+                "2: ens3    inet 10.0.0.15/24 brd 10.0.0.255 scope global ens3\\ valid_lft forever\n",
+                "",
+            ),
+        )
+        self.runner.add_response(
+            ["ip", "-6", "-o", "addr", "show", "dev", "ens3", "scope", "global"],
+            CommandResult(
+                0,
+                "2: ens3    inet6 2001:db8:1:2::10/64 scope global \\ valid_lft forever\n",
+                "",
+            ),
+        )
+        self.runner.add_response(["curl", "-4"], CommandResult(0, "198.51.100.77\n", ""))
+
+        server = create_ui_server(self.manager, host="127.0.0.1", port=0, tls=False)
+        self._start_bg(server)
+        base = f"http://127.0.0.1:{server.server_address[1]}"
+
+        # Unauthenticated request rejected with 401.
+        anon = urllib.request.build_opener()
+        st_unauth, _, _ = self._request(
+            anon,
+            f"{base}/api/network/setup",
+            method="POST",
+            json_body={
+                "primary_ipv6": "2604:6280:105:6c:218::1",
+                "netmask": 80,
+                "gateway_ipv6": "2604:6280:105:6c::1",
+            },
+        )
+        self.assertEqual(st_unauth, 401)
+
+        jar = CookieJar()
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+        st_login, _, login_raw = self._request(
+            opener,
+            f"{base}/api/login",
+            method="POST",
+            json_body={"username": "admin", "password": "AdminSecret123"},
+        )
+        self.assertEqual(st_login, 200)
+        csrf_token = json.loads(login_raw.decode("utf-8"))["csrf_token"]
+
+        # Missing CSRF token rejected with 403.
+        st_csrf, _, _ = self._request(
+            opener,
+            f"{base}/api/network/setup",
+            method="POST",
+            json_body={
+                "primary_ipv6": "2604:6280:105:6c:218::1",
+                "netmask": 80,
+                "gateway_ipv6": "2604:6280:105:6c::1",
+            },
+        )
+        self.assertEqual(st_csrf, 403)
+
+        # Invalid payloads rejected with 400.
+        invalid_payloads = [
+            {"netmask": 80, "gateway_ipv6": "2604:6280:105:6c::1"},
+            {"primary_ipv6": "", "netmask": 80, "gateway_ipv6": "2604:6280:105:6c::1"},
+            {"primary_ipv6": "not-an-ipv6", "netmask": 80, "gateway_ipv6": "2604:6280:105:6c::1"},
+            {"primary_ipv6": "2604:6280:105:6c:218::1", "gateway_ipv6": "2604:6280:105:6c::1"},
+            {"primary_ipv6": "2604:6280:105:6c:218::1", "netmask": 128, "gateway_ipv6": "2604:6280:105:6c::1"},
+            {"primary_ipv6": "2604:6280:105:6c:218::1", "netmask": 0, "gateway_ipv6": "2604:6280:105:6c::1"},
+            {"primary_ipv6": "2604:6280:105:6c:218::1", "netmask": "abc", "gateway_ipv6": "2604:6280:105:6c::1"},
+            {"primary_ipv6": "2604:6280:105:6c:218::1", "netmask": True, "gateway_ipv6": "2604:6280:105:6c::1"},
+            {"primary_ipv6": "2604:6280:105:6c:218::1", "netmask": 80},
+            {"primary_ipv6": "2604:6280:105:6c:218::1", "netmask": 80, "gateway_ipv6": "bad-gw"},
+        ]
+        for payload in invalid_payloads:
+            st_bad, _, _ = self._request(
+                opener,
+                f"{base}/api/network/setup",
+                method="POST",
+                json_body=payload,
+                headers={"X-CSRF-Token": csrf_token},
+            )
+            self.assertEqual(st_bad, 400, f"Expected 400 for payload {payload!r}")
+
+        # Valid request computes subnet_cidr and delegates to manager.setup_network.
+        with mock.patch.object(
+            self.manager,
+            "setup_network",
+            wraps=self.manager.setup_network,
+        ) as setup_spy:
+            st_ok, _, ok_raw = self._request(
+                opener,
+                f"{base}/api/network/setup",
+                method="POST",
+                json_body={
+                    "primary_ipv6": "2604:6280:105:6c:218::1",
+                    "netmask": 80,
+                    "gateway_ipv6": "2604:6280:105:6c::1",
+                    "interface": "",
+                },
+                headers={"X-CSRF-Token": csrf_token},
+            )
+        self.assertEqual(st_ok, 200)
+        ok_data = json.loads(ok_raw.decode("utf-8"))
+        self.assertTrue(ok_data["ok"])
+        self.assertEqual(
+            ok_data["config"],
+            {
+                "interface": "ens3",
+                "routing_mode": "local-route-ndppd",
+                "bind_ipv4": "10.0.0.15",
+                "public_ipv4": "198.51.100.77",
+                "primary_ipv6": "2604:6280:105:6c:218::1",
+                "gateway_ipv6": "2604:6280:105:6c::1",
+                "subnet_cidr": "2604:6280:105:6c:218::/80",
+            },
+        )
+        setup_spy.assert_called_once_with(
+            subnet_cidr="2604:6280:105:6c:218::/80",
+            gateway_ipv6="2604:6280:105:6c::1",
+            interface=None,
+            routing_mode=None,
+            public_ipv4=None,
+            bind_ipv4=None,
+            primary_ipv6="2604:6280:105:6c:218::1",
+            enable_ipv6_flag=True,
+            probe_public_ipv4=True,
+        )
+
+        # Also supports /prefix embedded in primary_ipv6 and optional advanced overrides.
+        with mock.patch.object(
+            self.manager,
+            "setup_network",
+            wraps=self.manager.setup_network,
+        ) as setup_spy_prefix:
+            st_pref, _, pref_raw = self._request(
+                opener,
+                f"{base}/api/network/setup",
+                method="POST",
+                json_body={
+                    "primary_ipv6": "2604:6280:105:6c:218:0:0:1/80",
+                    "gateway_ipv6": "2604:6280:105:6c:0:0:0:1",
+                    "interface": "eth0",
+                    "routing_mode": "local-route",
+                    "public_ipv4": "203.0.113.10",
+                    "bind_ipv4": "10.0.0.20",
+                },
+                headers={"X-CSRF-Token": csrf_token},
+            )
+        self.assertEqual(st_pref, 200)
+        pref_data = json.loads(pref_raw.decode("utf-8"))
+        self.assertEqual(
+            pref_data["config"],
+            {
+                "interface": "eth0",
+                "routing_mode": "local-route",
+                "bind_ipv4": "10.0.0.20",
+                "public_ipv4": "203.0.113.10",
+                "primary_ipv6": "2604:6280:105:6c:218::1",
+                "gateway_ipv6": "2604:6280:105:6c::1",
+                "subnet_cidr": "2604:6280:105:6c:218::/80",
+            },
+        )
+        setup_spy_prefix.assert_called_once_with(
+            subnet_cidr="2604:6280:105:6c:218::/80",
+            gateway_ipv6="2604:6280:105:6c::1",
+            interface="eth0",
+            routing_mode="local-route",
+            public_ipv4="203.0.113.10",
+            bind_ipv4="10.0.0.20",
+            primary_ipv6="2604:6280:105:6c:218::1",
+            enable_ipv6_flag=True,
+            probe_public_ipv4=True,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

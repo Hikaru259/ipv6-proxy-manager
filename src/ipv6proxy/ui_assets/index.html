@@ -925,6 +925,71 @@
     font-size: 12.5px;
   }
 
+  .banner-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .banner-text {
+    flex: 1 1 260px;
+    font-weight: 500;
+  }
+
+  .adv-details {
+    margin-top: 4px;
+    margin-bottom: 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: rgba(10, 16, 31, 0.45);
+  }
+
+  .adv-details summary {
+    cursor: pointer;
+    padding: 10px 12px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-muted);
+    user-select: none;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .adv-details summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .adv-details summary::after {
+    content: "+";
+    font-family: var(--font-mono);
+    font-size: 14px;
+    color: var(--accent);
+  }
+
+  .adv-details[open] summary::after {
+    content: "-";
+  }
+
+  .adv-details summary:hover {
+    color: var(--text);
+  }
+
+  .adv-details summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+
+  .adv-details-body {
+    padding: 4px 12px 12px;
+    border-top: 1px solid var(--border);
+  }
+
   /* Toast */
   .toast-stack {
     position: fixed;
@@ -1021,6 +1086,10 @@
       width: 20px;
       height: 20px;
     }
+
+    .adv-details summary {
+      min-height: 44px;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -1099,10 +1168,18 @@
         <button class="lang-btn" type="button" data-lang="en">EN</button>
       </div>
       <button id="refreshBtn" class="btn" type="button" data-i18n="refreshBtn">Làm mới</button>
+      <button id="openNetworkBtn" class="btn" type="button" data-i18n="networkBtn">Cấu hình IPv6</button>
       <button id="openAccountBtn" class="btn" type="button" data-i18n="accountBtn">Đổi mật khẩu Web</button>
       <button id="logoutBtn" class="btn btn-danger" type="button" data-i18n="logoutBtn">Đăng xuất</button>
     </div>
   </header>
+
+  <div id="subnetMissingBanner" class="alert alert-warn hidden" role="status">
+    <div class="banner-row">
+      <span class="banner-text" data-i18n="subnetMissingText">Chưa cấu hình dải IPv6 (subnet). Hãy khai báo IPv6 chính, Netmask và Gateway để tạo proxy.</span>
+      <button id="bannerOpenNetworkBtn" class="btn btn-sm btn-primary" type="button" data-i18n="subnetMissingBtn">Khai báo IPv6 ngay</button>
+    </div>
+  </div>
 
   <section class="kpi-grid">
     <div class="kpi-card">
@@ -1385,7 +1462,7 @@
             <code id="cliMenuCmdText">sudo ipv6proxy</code>
             <button id="copyCliMenuCmdBtn" class="btn btn-sm" type="button" data-i18n="copyCmdBtn">Copy lệnh</button>
           </div>
-          <p class="guide-steps-note" data-i18n="forgotMethod2Steps">Sau đó chọn mục 3 (Quản lý Web UI) -&gt; chọn 3 (Đổi mật khẩu Web UI) -&gt; nhập tên đăng nhập và mật khẩu mới.</p>
+          <p class="guide-steps-note" data-i18n="forgotMethod2Steps">Sau đó chọn mục 2 (Quản lý Web UI) -&gt; chọn 3 (Đổi mật khẩu Web UI) -&gt; nhập tên đăng nhập và mật khẩu mới.</p>
         </div>
       </div>
 
@@ -1434,6 +1511,73 @@
         </div>
       </form>
     </div>
+  </div>
+</div>
+
+<!-- IPv6 Network Configuration Modal -->
+<div id="networkModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="networkModalTitle">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="networkModalTitle" class="modal-title" data-i18n="networkModalTitle">Cấu hình mạng IPv6</h2>
+      <button class="btn btn-sm" type="button" data-close-modal="networkModal" data-i18n="btnClose">Đóng</button>
+    </div>
+    <form id="networkForm">
+      <div class="modal-body">
+        <div class="alert alert-info" data-i18n="networkInfoBanner">Lấy 3 thông tin IPv6 chính, Netmask và Gateway từ bảng điều khiển của nhà cung cấp VPS / IP.</div>
+        <div id="networkAlert" class="alert alert-error hidden" role="alert"></div>
+        <div id="networkSuccess" class="alert alert-success hidden" role="status"></div>
+
+        <div class="field">
+          <label for="netPrimaryIpv6" data-i18n="netPrimaryIpv6Label">IPv6 chính (lấy từ nhà cung cấp IP)</label>
+          <input id="netPrimaryIpv6" class="input mono" type="text" required data-i18n-placeholder="netPrimaryIpv6Placeholder" placeholder="vd: 2604:6280:105:6c:218::1">
+        </div>
+        <div class="modal-grid">
+          <div class="field">
+            <label for="netNetmask" data-i18n="netNetmaskLabel">Netmask / Prefix (lấy từ nhà cung cấp IP)</label>
+            <input id="netNetmask" class="input mono" type="number" inputmode="numeric" min="1" max="126" required data-i18n-placeholder="netNetmaskPlaceholder" placeholder="vd: 80 hoặc 64">
+          </div>
+          <div class="field">
+            <label for="netGatewayIpv6" data-i18n="netGatewayIpv6Label">Gateway IPv6 (lấy từ nhà cung cấp IP)</label>
+            <input id="netGatewayIpv6" class="input mono" type="text" required data-i18n-placeholder="netGatewayIpv6Placeholder" placeholder="vd: 2604:6280:105:6c::1">
+          </div>
+        </div>
+
+        <details id="netAdvDetails" class="adv-details">
+          <summary data-i18n="netAdvSummary">Cấu hình nâng cao (tùy chọn — mặc định tự phát hiện)</summary>
+          <div class="adv-details-body">
+            <div class="modal-grid" style="margin-top:10px;">
+              <div class="field">
+                <label for="netInterface" data-i18n="netInterfaceLabel">Interface mạng</label>
+                <input id="netInterface" class="input mono" type="text" placeholder="ens18 / eth0">
+              </div>
+              <div class="field">
+                <label for="netRoutingMode" data-i18n="netRoutingModeLabel">Chế độ định tuyến (Routing Mode)</label>
+                <select id="netRoutingMode" class="select">
+                  <option value="" data-i18n="netRoutingAuto">Tự động phát hiện (mặc định)</option>
+                  <option value="local-route-ndppd">local-route-ndppd</option>
+                  <option value="local-route">local-route</option>
+                  <option value="interface-addr">interface-addr</option>
+                </select>
+              </div>
+            </div>
+            <div class="modal-grid">
+              <div class="field" style="margin-bottom:0;">
+                <label for="netPublicIpv4" data-i18n="netPublicIpv4Label">IPv4 công khai (Public IPv4)</label>
+                <input id="netPublicIpv4" class="input mono" type="text" data-i18n-placeholder="netPublicIpv4Placeholder" placeholder="Để trống = tự phát hiện">
+              </div>
+              <div class="field" style="margin-bottom:0;">
+                <label for="netBindIpv4" data-i18n="netBindIpv4Label">IPv4 lắng nghe (Bind IPv4)</label>
+                <input id="netBindIpv4" class="input mono" type="text" data-i18n-placeholder="netBindIpv4Placeholder" placeholder="Để trống = tự phát hiện">
+              </div>
+            </div>
+          </div>
+        </details>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" type="button" data-close-modal="networkModal" data-i18n="btnCancel">Hủy</button>
+        <button id="networkSubmitBtn" class="btn btn-primary" type="submit" data-i18n="networkSubmitBtn">Lưu &amp; Áp dụng mạng IPv6</button>
+      </div>
+    </form>
   </div>
 </div>
 
@@ -1628,7 +1772,7 @@
       forgotMethod1Desc: "Khi vẫn đăng nhập được SSH vào VPS, chạy trực tiếp câu lệnh sau rồi nhập mật khẩu mới (>= 10 ký tự):",
       forgotMethod2Title: "Cách 2 — Mở bảng menu lệnh tương tác qua SSH",
       forgotMethod2Desc: "Bật bảng menu quản lý của ipv6proxy bằng câu lệnh:",
-      forgotMethod2Steps: "Sau đó chọn mục 3 (Quản lý Web UI) -> chọn 3 (Đổi mật khẩu Web UI) -> nhập tên đăng nhập và mật khẩu mới.",
+      forgotMethod2Steps: "Sau đó chọn mục 2 (Quản lý Web UI) -> chọn 3 (Đổi mật khẩu Web UI) -> nhập tên đăng nhập và mật khẩu mới.",
       forgotTip: "Mẹo: Nếu vẫn nhớ mật khẩu hiện tại, hãy đăng nhập và bấm nút 'Đổi mật khẩu Web' ở góc trên bên phải Dashboard để đổi trực tiếp trên trình duyệt.",
       copyCmdBtn: "Copy lệnh",
       toastCopiedCmd: "Đã copy lệnh SSH",
@@ -1646,7 +1790,35 @@
       accPasswordUpdated: "Đã cập nhật thông tin đăng nhập Web.",
       accPasswordFail: "Không thể cập nhật mật khẩu Web",
       accCurrentPassRequired: "Vui lòng nhập mật khẩu hiện tại.",
-      accUsernameRequired: "Tên đăng nhập không được để trống."
+      accUsernameRequired: "Tên đăng nhập không được để trống.",
+
+      networkBtn: "Cấu hình IPv6",
+      subnetMissingText: "Chưa cấu hình dải IPv6 (subnet). Hãy khai báo IPv6 chính, Netmask và Gateway để tạo proxy.",
+      subnetMissingBtn: "Khai báo IPv6 ngay",
+      networkModalTitle: "Cấu hình mạng IPv6",
+      networkInfoBanner: "Lấy 3 thông tin IPv6 chính, Netmask và Gateway từ bảng điều khiển của nhà cung cấp VPS / IP.",
+      netPrimaryIpv6Label: "IPv6 chính (lấy từ nhà cung cấp IP)",
+      netPrimaryIpv6Placeholder: "vd: 2604:6280:105:6c:218::1",
+      netNetmaskLabel: "Netmask / Prefix (lấy từ nhà cung cấp IP)",
+      netNetmaskPlaceholder: "vd: 80 hoặc 64",
+      netGatewayIpv6Label: "Gateway IPv6 (lấy từ nhà cung cấp IP)",
+      netGatewayIpv6Placeholder: "vd: 2604:6280:105:6c::1",
+      netAdvSummary: "Cấu hình nâng cao (tùy chọn — mặc định tự phát hiện)",
+      netInterfaceLabel: "Interface mạng",
+      netRoutingModeLabel: "Chế độ định tuyến (Routing Mode)",
+      netRoutingAuto: "Tự động phát hiện (mặc định)",
+      netPublicIpv4Label: "IPv4 công khai (Public IPv4)",
+      netPublicIpv4Placeholder: "Để trống = tự phát hiện",
+      netBindIpv4Label: "IPv4 lắng nghe (Bind IPv4)",
+      netBindIpv4Placeholder: "Để trống = tự phát hiện",
+      networkSubmitBtn: "Lưu & Áp dụng mạng IPv6",
+      networkSavingBtn: "Đang áp dụng...",
+      networkPrimaryRequired: "Vui lòng nhập địa chỉ IPv6 chính.",
+      networkNetmaskInvalid: "Netmask / Prefix phải là số nguyên từ 1 đến 126.",
+      networkGatewayRequired: "Vui lòng nhập địa chỉ Gateway IPv6.",
+      networkSaveFail: "Không thể cấu hình mạng IPv6",
+      networkSaveOk: "Đã lưu & áp dụng cấu hình mạng IPv6 thành công.",
+      networkSaveOkCidr: "Đã lưu & áp dụng subnet IPv6: {cidr}"
     },
     en: {
       pageTitle: "IPv6 Proxy Manager — Dashboard",
@@ -1830,7 +2002,7 @@
       forgotMethod1Desc: "While you still have SSH access to the VPS, run this command and enter a new password (>= 10 chars):",
       forgotMethod2Title: "Method 2 — Open the interactive command menu via SSH",
       forgotMethod2Desc: "Open the interactive ipv6proxy command menu with:",
-      forgotMethod2Steps: "Then select 3 (Manage Web UI) -> select 3 (Change Web UI Password) -> enter username and new password.",
+      forgotMethod2Steps: "Then select 2 (Manage Web UI) -> select 3 (Change Web UI Password) -> enter username and new password.",
       forgotTip: "Tip: If you still remember your current password, log in and click 'Web Password' at the top-right of the Dashboard to change it in the browser.",
       copyCmdBtn: "Copy command",
       toastCopiedCmd: "Copied SSH command",
@@ -1848,7 +2020,35 @@
       accPasswordUpdated: "Web account credentials updated.",
       accPasswordFail: "Failed to update Web password",
       accCurrentPassRequired: "Please enter your current password.",
-      accUsernameRequired: "Username is required."
+      accUsernameRequired: "Username is required.",
+
+      networkBtn: "IPv6 Network",
+      subnetMissingText: "IPv6 subnet is not configured yet. Configure Primary IPv6, Netmask, and Gateway to create proxies.",
+      subnetMissingBtn: "Configure IPv6 Now",
+      networkModalTitle: "IPv6 Network Configuration",
+      networkInfoBanner: "Obtain Primary IPv6, Netmask, and Gateway from your VPS / IP provider panel.",
+      netPrimaryIpv6Label: "Primary IPv6 (from your IP provider)",
+      netPrimaryIpv6Placeholder: "e.g. 2604:6280:105:6c:218::1",
+      netNetmaskLabel: "Netmask / Prefix (from your IP provider)",
+      netNetmaskPlaceholder: "e.g. 80 or 64",
+      netGatewayIpv6Label: "IPv6 Gateway (from your IP provider)",
+      netGatewayIpv6Placeholder: "e.g. 2604:6280:105:6c::1",
+      netAdvSummary: "Advanced options (optional — auto-detected by default)",
+      netInterfaceLabel: "Network Interface",
+      netRoutingModeLabel: "Routing Mode",
+      netRoutingAuto: "Auto-detect (default)",
+      netPublicIpv4Label: "Public IPv4",
+      netPublicIpv4Placeholder: "Leave blank = auto-detect",
+      netBindIpv4Label: "Bind IPv4",
+      netBindIpv4Placeholder: "Leave blank = auto-detect",
+      networkSubmitBtn: "Save & Apply IPv6 Network",
+      networkSavingBtn: "Applying...",
+      networkPrimaryRequired: "Please enter the Primary IPv6 address.",
+      networkNetmaskInvalid: "Netmask / Prefix must be an integer between 1 and 126.",
+      networkGatewayRequired: "Please enter the IPv6 Gateway address.",
+      networkSaveFail: "Failed to configure IPv6 network",
+      networkSaveOk: "IPv6 network configuration saved and applied.",
+      networkSaveOkCidr: "IPv6 subnet saved and applied: {cidr}"
     }
   };
 
@@ -1886,6 +2086,7 @@
     isRefreshing: false,
     isRotating: false,
     isDeleting: false,
+    isSavingNetwork: false,
     isLoggingIn: false,
     lockoutTimer: null,
     lockoutRemaining: 0,
@@ -2007,6 +2208,7 @@
 
     el("loginBtn").textContent = state.isLoggingIn ? t("loginBtnLoading") : t("loginBtn");
     el("refreshBtn").textContent = state.isRefreshing ? t("refreshing") : t("refreshBtn");
+    el("networkSubmitBtn").textContent = state.isSavingNetwork ? t("networkSavingBtn") : t("networkSubmitBtn");
     refreshLoginErrorText();
 
     if (state.statusData) {
@@ -2071,12 +2273,16 @@
       return [];
     }
     const candidates = modalBackdrop.querySelectorAll(
-      'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])'
     );
     const visible = [];
     for (let i = 0; i < candidates.length; i++) {
       const node = candidates[i];
       if (node.closest(".hidden")) {
+        continue;
+      }
+      const closedDetails = node.closest("details:not([open])");
+      if (closedDetails && !node.closest("summary")) {
         continue;
       }
       const style = window.getComputedStyle(node);
@@ -2310,6 +2516,16 @@
       ? services["ndppd"].rss_mb + " MB"
       : "-";
     el("svcMemoryText").textContent = "RSS: 3proxy " + rss3p + " • ndppd " + rssNdp;
+
+    const rawSubnetCidr = (subnet && subnet.cidr) || cfg.subnet_cidr || data.subnet_cidr || "";
+    const hasSubnet = Boolean(
+      (subnet && subnet.configured) ||
+      (rawSubnetCidr && String(rawSubnetCidr).trim() !== "" && String(rawSubnetCidr).trim() !== "-")
+    );
+    const missingBanner = el("subnetMissingBanner");
+    if (missingBanner) {
+      missingBanner.classList.toggle("hidden", hasSubnet);
+    }
 
     el("kpiSubnetCidr").textContent = subnet.configured ? subnet.cidr : t("kpiSubnetUnconfigured");
     if (subnet.configured) {
@@ -3301,6 +3517,50 @@
     openModal("accountModal");
   }
 
+  function parseNetmaskFromCidr(cidr) {
+    if (!cidr || typeof cidr !== "string") {
+      return "";
+    }
+    const slashIdx = cidr.lastIndexOf("/");
+    if (slashIdx === -1) {
+      return "";
+    }
+    const prefixStr = cidr.slice(slashIdx + 1).trim();
+    const parsed = parseInt(prefixStr, 10);
+    if (!Number.isFinite(parsed) || parsed < 1 || parsed > 126 || String(parsed) !== prefixStr) {
+      return "";
+    }
+    return String(parsed);
+  }
+
+  function openNetworkModal() {
+    setModalAlert("networkAlert", "");
+    setModalAlert("networkSuccess", "");
+    const status = state.statusData || {};
+    const cfg = status.config || {};
+    const subnet = status.subnet || {};
+    const savedCidr = (subnet && subnet.cidr) || cfg.subnet_cidr || status.subnet_cidr || "";
+    const parsedPrefix = (subnet && typeof subnet.prefixlen === "number")
+      ? String(subnet.prefixlen)
+      : parseNetmaskFromCidr(savedCidr);
+
+    el("netPrimaryIpv6").value = cfg.primary_ipv6 || "";
+    el("netNetmask").value = parsedPrefix;
+    el("netGatewayIpv6").value = cfg.gateway_ipv6 || "";
+    el("netInterface").value = cfg.interface || "";
+    const modeSelect = el("netRoutingMode");
+    const savedMode = cfg.routing_mode || "";
+    const hasOption = Array.from(modeSelect.options).some(function(opt) { return opt.value === savedMode; });
+    modeSelect.value = hasOption ? savedMode : "";
+    el("netPublicIpv4").value = cfg.public_ipv4 || "";
+    el("netBindIpv4").value = cfg.bind_ipv4 || "";
+    const adv = el("netAdvDetails");
+    if (adv) {
+      adv.open = false;
+    }
+    openModal("networkModal");
+  }
+
   // Language switchers (Login + Dashboard)
   document.querySelectorAll(".lang-btn").forEach(function(btn) {
     btn.addEventListener("click", function() {
@@ -3402,6 +3662,74 @@
   });
 
   el("openAccountBtn").addEventListener("click", openAccountModal);
+  el("openNetworkBtn").addEventListener("click", openNetworkModal);
+  el("bannerOpenNetworkBtn").addEventListener("click", openNetworkModal);
+
+  el("networkForm").addEventListener("submit", async function(ev) {
+    ev.preventDefault();
+    setModalAlert("networkAlert", "");
+    setModalAlert("networkSuccess", "");
+
+    const primaryIpv6 = el("netPrimaryIpv6").value.trim();
+    const netmaskRaw = el("netNetmask").value.trim();
+    const netmaskNum = Number(netmaskRaw);
+    const gatewayIpv6 = el("netGatewayIpv6").value.trim();
+
+    if (!primaryIpv6) {
+      setModalAlert("networkAlert", t("networkPrimaryRequired"));
+      el("netPrimaryIpv6").focus();
+      return;
+    }
+    if (!/^\d+$/.test(netmaskRaw) || !Number.isInteger(netmaskNum) || netmaskNum < 1 || netmaskNum > 126) {
+      setModalAlert("networkAlert", t("networkNetmaskInvalid"));
+      el("netNetmask").focus();
+      return;
+    }
+    if (!gatewayIpv6) {
+      setModalAlert("networkAlert", t("networkGatewayRequired"));
+      el("netGatewayIpv6").focus();
+      return;
+    }
+
+    const submitBtn = el("networkSubmitBtn");
+    state.isSavingNetwork = true;
+    submitBtn.disabled = true;
+    submitBtn.textContent = t("networkSavingBtn");
+    try {
+      const payload = {
+        primary_ipv6: primaryIpv6,
+        netmask: netmaskNum,
+        gateway_ipv6: gatewayIpv6,
+        interface: el("netInterface").value.trim() || null,
+        routing_mode: el("netRoutingMode").value || null,
+        public_ipv4: el("netPublicIpv4").value.trim() || null,
+        bind_ipv4: el("netBindIpv4").value.trim() || null
+      };
+      const resp = await apiFetch("/api/network/setup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await resp.json().catch(function() { return {}; });
+      if (!resp.ok) {
+        throw new Error(data.error || t("networkSaveFail"));
+      }
+      const appliedCidr = (data.config && data.config.subnet_cidr) || "";
+      const okMsg = appliedCidr
+        ? t("networkSaveOkCidr", { cidr: appliedCidr })
+        : t("networkSaveOk");
+      setModalAlert("networkSuccess", okMsg);
+      showToast(okMsg, false);
+      await refreshAll();
+      closeModal("networkModal");
+    } catch (err) {
+      setModalAlert("networkAlert", (err && err.message) ? err.message : t("networkSaveFail"));
+    } finally {
+      state.isSavingNetwork = false;
+      submitBtn.disabled = false;
+      submitBtn.textContent = t("networkSubmitBtn");
+    }
+  });
 
   el("accountPasswordForm").addEventListener("submit", async function(ev) {
     ev.preventDefault();

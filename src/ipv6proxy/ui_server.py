@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import ipaddress
 import json
 from pathlib import Path
 import socket
@@ -14,9 +16,11 @@ import urllib.parse
 
 from .firewall import FirewallSafetyError
 from .models import VALID_PROXY_PROTOCOLS, validate_port
+from .network import NetworkCapabilityError, NetworkRoutingError
 from .runner import CommandExecutionError
 from .service import ProxyManager, ProxyServiceError
 from .store import StoreError
+from .subnet import parse_subnet
 from .ui_auth import (
     COOKIE_NAME,
     MIN_ADMIN_PASSWORD_LEN,
@@ -103,6 +107,137 @@ def _optional_str(value: Any, field_name: str) -> str | None:
     if not isinstance(value, str):
         raise ValueError(f"Field '{field_name}' must be a string")
     return value if value != "" else None
+
+
+def _clean_optional_str(value: Any, field_name: str) -> str | None:
+    parsed = _optional_str(value, field_name)
+    if parsed is None:
+        return None
+    stripped = parsed.strip()
+    return stripped or None
+
+
+def _resolve_network_setup_inputs(body: Mapping[str, Any]) -> dict[str, Any]:
+    """Validate and resolve POST /api/network/setup inputs for ProxyManager.setup_network."""
+    primary_ipv6_raw = _clean_optional_str(body.get("primary_ipv6"), "primary_ipv6")
+    if primary_ipv6_raw is None:
+        raise ValueError("Primary IPv6 is required")
+
+    netmask_raw = body.get("netmask")
+    prefix: int | None = None
+    if netmask_raw is not None:
+        if isinstance(netmask_raw, bool):
+            raise ValueError(
+                "Field 'netmask' must be an integer or string prefix length (1..126)"
+            )
+        if isinstance(netmask_raw, int):
+            if not (1 <= netmask_raw <= 126):
+                raise ValueError(
+                    f"Invalid IPv6 netmask {netmask_raw!r}: prefix length must be between 1 and 126"
+                )
+            prefix = netmask_raw
+        elif isinstance(netmask_raw, str):
+            cleaned_netmask = netmask_raw.strip()
+            if cleaned_netmask:
+                stripped_netmask = (
+                    cleaned_netmask[1:].strip()
+                    if cleaned_netmask.startswith("/")
+                    else cleaned_netmask
+                )
+                if (
+                    not stripped_netmask
+                    or not stripped_netmask.isascii()
+                    or not stripped_netmask.isdigit()
+                ):
+                    raise ValueError(
+                        f"Invalid IPv6 netmask {netmask_raw!r}: expected an integer prefix length 1..126"
+                    )
+                prefix = int(stripped_netmask)
+                if not (1 <= prefix <= 126):
+                    raise ValueError(
+                        f"Invalid IPv6 netmask {netmask_raw!r}: prefix length must be between 1 and 126"
+                    )
+        else:
+            raise ValueError(
+                "Field 'netmask' must be an integer or string prefix length (1..126)"
+            )
+
+    gateway_ipv6_raw = _clean_optional_str(body.get("gateway_ipv6"), "gateway_ipv6")
+    if gateway_ipv6_raw is None:
+        raise ValueError("Gateway IPv6 is required")
+    try:
+        clean_gateway = str(ipaddress.IPv6Address(gateway_ipv6_raw))
+    except ValueError as exc:
+        raise ValueError(f"Invalid gateway_ipv6 {gateway_ipv6_raw!r}: {exc}") from exc
+
+    subnet_cidr = _clean_optional_str(body.get("subnet_cidr"), "subnet_cidr")
+    interface = _clean_optional_str(body.get("interface"), "interface")
+    routing_mode = _clean_optional_str(body.get("routing_mode"), "routing_mode")
+    public_ipv4 = _clean_optional_str(body.get("public_ipv4"), "public_ipv4")
+    bind_ipv4 = _clean_optional_str(body.get("bind_ipv4"), "bind_ipv4")
+
+    derived_subnet: str | None = None
+    if "/" in primary_ipv6_raw:
+        try:
+            iface = ipaddress.IPv6Interface(primary_ipv6_raw)
+        except ValueError as exc:
+            raise ValueError(f"Invalid primary_ipv6 {primary_ipv6_raw!r}: {exc}") from exc
+        clean_primary = str(iface.ip)
+        if subnet_cidr is None:
+            effective_prefix = prefix if prefix is not None else iface.network.prefixlen
+            if not (1 <= effective_prefix <= 126):
+                raise ValueError(
+                    f"Invalid IPv6 netmask '/{effective_prefix}': prefix length must be between 1 and 126"
+                )
+            try:
+                derived_subnet = str(
+                    ipaddress.IPv6Interface(f"{clean_primary}/{effective_prefix}").network
+                )
+            except ValueError as exc:
+                raise ValueError(
+                    f"Invalid primary_ipv6 {primary_ipv6_raw!r}: {exc}"
+                ) from exc
+    else:
+        try:
+            clean_primary = str(ipaddress.IPv6Address(primary_ipv6_raw))
+        except ValueError as exc:
+            raise ValueError(f"Invalid primary_ipv6 {primary_ipv6_raw!r}: {exc}") from exc
+        if prefix is not None:
+            try:
+                derived_subnet = str(
+                    ipaddress.IPv6Interface(f"{clean_primary}/{prefix}").network
+                )
+            except ValueError as exc:
+                raise ValueError(
+                    f"Invalid primary_ipv6 {primary_ipv6_raw!r}: {exc}"
+                ) from exc
+
+    try:
+        clean_primary = str(ipaddress.IPv6Address(clean_primary))
+    except ValueError as exc:
+        raise ValueError(f"Invalid primary_ipv6 {primary_ipv6_raw!r}: {exc}") from exc
+
+    if subnet_cidr is not None:
+        candidate_subnet = (
+            f"{subnet_cidr}/{prefix}"
+            if "/" not in subnet_cidr and prefix is not None
+            else subnet_cidr
+        )
+        final_subnet = str(parse_subnet(candidate_subnet))
+    elif derived_subnet is not None:
+        final_subnet = derived_subnet
+    else:
+        raise ValueError("IPv6 netmask (e.g. 80 or 64) is required")
+
+    return {
+        "primary_ipv6": clean_primary,
+        "gateway_ipv6": clean_gateway,
+        "subnet_cidr": final_subnet,
+        "interface": interface,
+        "routing_mode": routing_mode,
+        "public_ipv4": public_ipv4,
+        "bind_ipv4": bind_ipv4,
+    }
 
 
 def _resolve_proxy_host(public_ipv4: str, bind_ipv4: str) -> str:
@@ -492,6 +627,37 @@ class _ProxyUiRequestHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.OK, result)
                 return
 
+            if path == "/api/network/setup":
+                setup_args = _resolve_network_setup_inputs(body)
+                with self.server.mutation_lock:
+                    updated_cfg = self.server.manager.setup_network(
+                        subnet_cidr=setup_args["subnet_cidr"],
+                        gateway_ipv6=setup_args["gateway_ipv6"],
+                        interface=setup_args["interface"],
+                        routing_mode=setup_args["routing_mode"],
+                        public_ipv4=setup_args["public_ipv4"],
+                        bind_ipv4=setup_args["bind_ipv4"],
+                        primary_ipv6=setup_args["primary_ipv6"],
+                        enable_ipv6_flag=True,
+                        probe_public_ipv4=True,
+                    )
+                self._send_json(
+                    HTTPStatus.OK,
+                    {
+                        "ok": True,
+                        "config": {
+                            "interface": updated_cfg.interface,
+                            "routing_mode": updated_cfg.routing_mode,
+                            "bind_ipv4": updated_cfg.bind_ipv4,
+                            "public_ipv4": updated_cfg.public_ipv4,
+                            "primary_ipv6": updated_cfg.primary_ipv6,
+                            "gateway_ipv6": updated_cfg.gateway_ipv6,
+                            "subnet_cidr": updated_cfg.subnet_cidr,
+                        },
+                    },
+                )
+                return
+
             if path == "/api/account/password":
                 current_password = body.get("current_password")
                 new_password = body.get("new_password")
@@ -544,7 +710,13 @@ class _ProxyUiRequestHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.NOT_FOUND, {"error": "API endpoint not found"})
         except (ProxyServiceError, ValueError) as exc:
             self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
-        except (StoreError, FirewallSafetyError, CommandExecutionError) as exc:
+        except (
+            StoreError,
+            FirewallSafetyError,
+            CommandExecutionError,
+            NetworkCapabilityError,
+            NetworkRoutingError,
+        ) as exc:
             self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": str(exc)})
         except Exception:
             self._send_json(
