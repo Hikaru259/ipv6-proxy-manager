@@ -83,7 +83,9 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "updated_creds": "Đã cập nhật xác thực cho {count} proxy.",
         "checked_summary": "Đã kiểm tra {total} proxy: đạt={passed} lỗi={failed} độ_trễ_tb={avg}",
         "deleted_proxies": "Đã xóa {count} proxy (còn lại: {remaining}).",
-        "ui_enabled": "Đã bật Web UI (Web UI enabled) tại {scheme}://{bind}:{port}",
+        "ui_enabled_success": "Đã bật Web UI thành công! (tài khoản: {user})",
+        "ui_open_url_prefix": "  -> Truy cập: ",
+        "ui_open_url_hint": "  (Giữ Ctrl + Click để mở trình duyệt)",
         "ui_disabled": "Đã tắt Web UI.",
         "ui_pw_updated": "Đã cập nhật thông tin đăng nhập Web UI cho {user}.",
         "ui_status_line": "Web UI: bật={enabled} bind={bind}:{port} tls={tls} auth={auth} service={state}",
@@ -177,7 +179,6 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "menu_ui_pw_empty": "Mật khẩu Web UI không được để trống",
         "menu_ui_tls_hint": "  (Y = mã hóa HTTPS an toàn, khuyên dùng | n = HTTP không mã hóa)",
         "menu_ui_tls": "Bật HTTPS (TLS)? (Y/n)",
-        "menu_ui_enabled": "Đã bật Web UI tại {scheme}://{bind}:{port} (tài khoản: {user}).",
         "menu_ui_disabled": "Đã tắt Web UI.",
         "menu_ui_pw_done": "Đã cập nhật mật khẩu Web UI cho {user}.",
         "menu_update_url": "Base URL bản phát hành (Enter = dùng mặc định cấu hình hiện tại)",
@@ -239,7 +240,9 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "updated_creds": "Updated credentials for {count} proxies.",
         "checked_summary": "Checked {total} proxies: passed={passed} failed={failed} avg_latency_ms={avg}",
         "deleted_proxies": "Deleted {count} proxies (remaining: {remaining}).",
-        "ui_enabled": "Web UI enabled on {scheme}://{bind}:{port}",
+        "ui_enabled_success": "Web UI enabled successfully! (account: {user})",
+        "ui_open_url_prefix": "  -> Open URL: ",
+        "ui_open_url_hint": "  (Hold Ctrl + Click to open in browser)",
         "ui_disabled": "Web UI disabled.",
         "ui_pw_updated": "Updated Web UI credentials for {user}.",
         "ui_status_line": "Web UI: enabled={enabled} bind={bind}:{port} tls={tls} auth_configured={auth} service={state}",
@@ -333,7 +336,6 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "menu_ui_pw_empty": "Web UI password cannot be empty",
         "menu_ui_tls_hint": "  (Y = encrypted HTTPS, recommended | n = plain HTTP)",
         "menu_ui_tls": "Enable HTTPS (TLS)? (Y/n)",
-        "menu_ui_enabled": "Web UI enabled at {scheme}://{bind}:{port} (account: {user}).",
         "menu_ui_disabled": "Web UI disabled.",
         "menu_ui_pw_done": "Updated Web UI password for {user}.",
         "menu_update_url": "Release Base URL (Enter = use saved default config)",
@@ -412,6 +414,46 @@ def _write_error(stream: TextIO, text: str) -> None:
 def _write_warn(stream: TextIO, text: str) -> None:
     formatted = f"\033[1;33m{text}\033[0m" if _should_use_color(stream) else text
     _write_line(stream, formatted)
+
+
+def _write_success(stream: TextIO, text: str) -> None:
+    formatted = f"\033[1;32m{text}\033[0m" if _should_use_color(stream) else text
+    _write_line(stream, formatted)
+
+
+def _format_hyperlink(stream: TextIO, url: str) -> str:
+    if _should_use_color(stream):
+        return f"\033]8;;{url}\033\\\033[1;4;36m{url}\033[0m\033]8;;\033\\"
+    return url
+
+
+def _write_ui_enabled_summary(
+    stream: TextIO,
+    manager: ProxyManager,
+    res: dict[str, Any],
+    *,
+    user: str,
+    lang: str,
+) -> None:
+    scheme = "https" if res["ui_tls"] else "http"
+    bind_host = str(res["ui_bind"])
+    if bind_host == "0.0.0.0":
+        try:
+            pub_ipv4 = manager.store.load_config().public_ipv4.strip()
+        except Exception:
+            pub_ipv4 = ""
+        display_host = pub_ipv4 or "0.0.0.0"
+    else:
+        display_host = bind_host
+    url = f"{scheme}://{display_host}:{res['ui_port']}"
+    _write_success(stream, _t(lang, "ui_enabled_success", user=user))
+    prefix = _t(lang, "ui_open_url_prefix")
+    hint = _t(lang, "ui_open_url_hint")
+    link = _format_hyperlink(stream, url)
+    if _should_use_color(stream):
+        _write_line(stream, f"\033[1;32m{prefix}\033[0m{link}{hint}")
+    else:
+        _write_line(stream, f"{prefix}{link}{hint}")
 
 
 def _redact_secrets(text: str, secrets_list: Sequence[str]) -> str:
@@ -1304,11 +1346,7 @@ def _handle_ui(
             stdout.write(_dump_json(res))
             stdout.flush()
         else:
-            scheme = "https" if res["ui_tls"] else "http"
-            _write_line(
-                stdout,
-                _t(lang, "ui_enabled", scheme=scheme, bind=res["ui_bind"], port=res["ui_port"]),
-            )
+            _write_ui_enabled_summary(stdout, manager, res, user=args.user, lang=lang)
         return 0
 
     if ui_cmd == "disable":
@@ -1579,20 +1617,10 @@ def run_interactive_menu(
                         password=password,
                         tls=tls_ans.lower() not in {"n", "no"},
                     )
-                    _write_line(
-                        out,
-                        _t(
-                            current_lang,
-                            "menu_ui_enabled",
-                            scheme="https" if res["ui_tls"] else "http",
-                            bind=res["ui_bind"],
-                            port=res["ui_port"],
-                            user=user,
-                        ),
-                    )
+                    _write_ui_enabled_summary(out, manager, res, user=user, lang=current_lang)
                 elif sub == "2":
                     manager.disable_ui()
-                    _write_line(out, _t(current_lang, "menu_ui_disabled"))
+                    _write_success(out, _t(current_lang, "menu_ui_disabled"))
                 elif sub == "3":
                     user = _menu_prompt(
                         inp,
@@ -1613,7 +1641,7 @@ def run_interactive_menu(
                     if password != confirm_password:
                         raise ProxyServiceError(_t(current_lang, "menu_ui_pw_mismatch"))
                     manager.set_ui_password(user, password)
-                    _write_line(out, _t(current_lang, "menu_ui_pw_done", user=user))
+                    _write_success(out, _t(current_lang, "menu_ui_pw_done", user=user))
             elif choice == "3":
                 _write_line(out, _t(current_lang, "menu_net_provider_note"))
                 raw_primary = _menu_prompt(inp, out, _t(current_lang, "menu_prim_v6"), lang=current_lang)
@@ -1663,7 +1691,7 @@ def run_interactive_menu(
                     enable_ipv6_flag=True,
                     probe_public_ipv4=True,
                 )
-                _write_line(
+                _write_success(
                     out,
                     _t(
                         current_lang,
@@ -1734,7 +1762,7 @@ def run_interactive_menu(
                     shared_pass=shared_pass,
                     replace_existing=replace_ans.lower() in {"y", "yes"},
                 )
-                _write_line(
+                _write_success(
                     out,
                     _t(current_lang, "created_proxies", count=len(res["created"]), total=res["total"]),
                 )

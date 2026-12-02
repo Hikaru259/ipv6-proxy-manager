@@ -18,7 +18,15 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 from ipv6proxy import NDPPD_CFG, THREEPROXY_CFG
-from ipv6proxy.cli import _resolve_ipv6_and_subnet, _write_error, _write_warn, build_parser, main
+from ipv6proxy.cli import (
+    _format_hyperlink,
+    _resolve_ipv6_and_subnet,
+    _write_error,
+    _write_success,
+    _write_warn,
+    build_parser,
+    main,
+)
 from ipv6proxy.engine_3proxy import ProxyApplyError
 from ipv6proxy.firewall import TAG_PROXY_PORT, TAG_SSH_GUARD, TAG_UI_PORT
 from ipv6proxy.models import CheckResult
@@ -495,6 +503,51 @@ class TestProxyManagerLifecycle(unittest.TestCase):
         with self.assertRaises(ProxyServiceError):
             mgr.create_proxies(count=2001)
 
+    def test_systemd_unit_self_healing_from_opt_template(self) -> None:
+        runner = _build_configured_runner()
+        net_unit_body = "[Unit]\nDescription=ipv6proxy net\n"
+        ui_unit_body = "[Unit]\nDescription=ipv6proxy ui\n"
+        runner.write_text("/opt/ipv6proxy/systemd/ipv6proxy-net.service", net_unit_body)
+        runner.write_text("/opt/ipv6proxy/systemd/ipv6proxy-ui.service", ui_unit_body)
+        mgr = ProxyManager(
+            runner,
+            self.store,
+            self.ui_auth,
+            cert_path=self.cert_path,
+            key_path=self.key_path,
+        )
+
+        mgr.setup_network(
+            subnet_cidr="2001:db8:6::/64",
+            gateway_ipv6="fe80::1",
+            interface="ens3",
+            routing_mode="local-route",
+            public_ipv4="198.51.100.6",
+            bind_ipv4="0.0.0.0",
+            primary_ipv6="2001:db8:6::10",
+        )
+        self.assertEqual(runner.read_text("/etc/systemd/system/ipv6proxy-net.service"), net_unit_body)
+        self.assertEqual(runner.file_modes["/etc/systemd/system/ipv6proxy-net.service"], 0o644)
+        cmds_after_net = [c for c, _ in runner.commands]
+        reload_idx = cmds_after_net.index(["systemctl", "daemon-reload"])
+        enable_idx = cmds_after_net.index(["systemctl", "enable", "ipv6proxy-net.service"])
+        self.assertLess(reload_idx, enable_idx)
+
+        runner.commands.clear()
+        mgr.enable_ui(
+            bind="0.0.0.0",
+            port=8443,
+            username="admin",
+            password="AdminStrongPassword9",
+            tls=True,
+        )
+        self.assertEqual(runner.read_text("/etc/systemd/system/ipv6proxy-ui.service"), ui_unit_body)
+        self.assertEqual(runner.file_modes["/etc/systemd/system/ipv6proxy-ui.service"], 0o644)
+        cmds_after_ui = [c for c, _ in runner.commands]
+        ui_reload_idx = cmds_after_ui.index(["systemctl", "daemon-reload"])
+        ui_enable_idx = cmds_after_ui.index(["systemctl", "enable", "--now", "ipv6proxy-ui.service"])
+        self.assertLess(ui_reload_idx, ui_enable_idx)
+
 
 class TestCliSubcommandsAndMenu(unittest.TestCase):
     def setUp(self) -> None:
@@ -740,7 +793,8 @@ class TestCliSubcommandsAndMenu(unittest.TestCase):
                 stderr=err,
             )
             self.assertEqual(rc, 0, err.getvalue())
-            self.assertIn("Web UI enabled", out.getvalue())
+            self.assertIn("Đã bật Web UI thành công! (tài khoản: admin)", out.getvalue())
+            self.assertIn("https://127.0.0.1:8443", out.getvalue())
 
         out, err = io.StringIO(), io.StringIO()
         rc = main(["ui", "status", "--json"], manager=self.mgr, stdout=out, stderr=err)
@@ -1278,7 +1332,8 @@ class TestCliSubcommandsAndMenu(unittest.TestCase):
         )
         self.assertIn("VPS IPv4 (198.51.100.42) or 0.0.0.0", out_text)
         self.assertIn("Web UI bind address (Enter = default: 198.51.100.42):", out_text)
-        self.assertIn("Web UI enabled at https://198.51.100.42:8443 (account: admin).", out_text)
+        self.assertIn("Web UI enabled successfully! (account: admin)", out_text)
+        self.assertIn("  -> Open URL: https://198.51.100.42:8443  (Hold Ctrl + Click to open in browser)", out_text)
 
         cfg = self.store.load_config()
         self.assertTrue(cfg.ui_enabled)
@@ -1300,7 +1355,8 @@ class TestCliSubcommandsAndMenu(unittest.TestCase):
         rc_bind = main(["menu", "--lang", "en"], manager=self.mgr, stdin=stdin_bind, stdout=out_bind, stderr=err_bind)
         self.assertEqual(rc_bind, 0, err_bind.getvalue())
         self.assertIn("Web UI bind address (Enter = default: 10.0.0.15):", out_bind.getvalue())
-        self.assertIn("Web UI enabled at http://10.0.0.15:9443 (account: ops).", out_bind.getvalue())
+        self.assertIn("Web UI enabled successfully! (account: ops)", out_bind.getvalue())
+        self.assertIn("  -> Open URL: http://10.0.0.15:9443  (Hold Ctrl + Click to open in browser)", out_bind.getvalue())
 
     def test_interactive_menu_ui_change_password_confirms_match(self) -> None:
         self.mgr.setup_network(
@@ -1427,6 +1483,70 @@ class TestCliSubcommandsAndMenu(unittest.TestCase):
         )
         self.assertNotIn("Number of proxies to create", out_en.getvalue())
         self.assertNotIn("Starting TCP port", out_en.getvalue())
+
+    def test_ansi_success_and_osc8_hyperlink_formatting(self) -> None:
+        class _FakeTtyStream(io.StringIO):
+            def isatty(self) -> bool:
+                return True
+
+        url = "https://198.51.100.42:8443"
+        expected_osc8 = f"\033]8;;{url}\033\\\033[1;4;36m{url}\033[0m\033]8;;\033\\"
+
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("NO_COLOR", None)
+            os.environ.pop("TERM", None)
+
+            tty_out = _FakeTtyStream()
+            _write_success(tty_out, "Operation succeeded")
+            self.assertEqual(tty_out.getvalue(), "\033[1;32mOperation succeeded\033[0m\n")
+            self.assertEqual(_format_hyperlink(tty_out, url), expected_osc8)
+
+            plain_out = io.StringIO()
+            _write_success(plain_out, "Operation succeeded")
+            self.assertEqual(plain_out.getvalue(), "Operation succeeded\n")
+            self.assertEqual(_format_hyperlink(plain_out, url), url)
+
+            # CLI ui enable with bind=0.0.0.0 resolves public_ipv4 and prints green + OSC 8 link on TTY
+            self.mgr.setup_network(
+                subnet_cidr="2001:db8:18::/64",
+                gateway_ipv6="fe80::1",
+                interface="ens3",
+                routing_mode="local-route",
+                public_ipv4="198.51.100.42",
+                bind_ipv4="0.0.0.0",
+                primary_ipv6="2001:db8:18::10",
+            )
+            with mock.patch.dict(os.environ, {"TEST_UI_PASS": "StrongAdminPass99"}):
+                tty_cli_out, tty_cli_err = _FakeTtyStream(), io.StringIO()
+                rc = main(
+                    [
+                        "--lang",
+                        "en",
+                        "ui",
+                        "enable",
+                        "--bind",
+                        "0.0.0.0",
+                        "--port",
+                        "8443",
+                        "--user",
+                        "admin",
+                        "--pass-env",
+                        "TEST_UI_PASS",
+                    ],
+                    manager=self.mgr,
+                    stdout=tty_cli_out,
+                    stderr=tty_cli_err,
+                )
+                self.assertEqual(rc, 0, tty_cli_err.getvalue())
+                cli_text = tty_cli_out.getvalue()
+                self.assertIn("\033[1;32mWeb UI enabled successfully! (account: admin)\033[0m", cli_text)
+                self.assertIn(f"\033[1;32m  -> Open URL: \033[0m{expected_osc8}", cli_text)
+
+        with mock.patch.dict(os.environ, {"NO_COLOR": "1"}):
+            tty_no_color = _FakeTtyStream()
+            _write_success(tty_no_color, "Operation succeeded")
+            self.assertEqual(tty_no_color.getvalue(), "Operation succeeded\n")
+            self.assertEqual(_format_hyperlink(tty_no_color, url), url)
 
 
 if __name__ == "__main__":

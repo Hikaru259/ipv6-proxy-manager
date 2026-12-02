@@ -148,6 +148,14 @@ def _parse_meminfo(raw: str) -> dict[str, float | None]:
     return {"total_mb": total_mb, "available_mb": available_mb, "used_mb": used_mb}
 
 
+def _ensure_systemd_unit_installed(runner: CommandRunner, unit_name: str) -> None:
+    target = f"/etc/systemd/system/{unit_name}"
+    source = f"/opt/ipv6proxy/systemd/{unit_name}"
+    if not runner.path_exists(target) and runner.path_exists(source):
+        runner.write_text(target, runner.read_text(source), mode=0o644)
+        runner.run(["systemctl", "daemon-reload"], check=False)
+
+
 class ProxyManager:
     """Coordinates network setup, 3proxy, UFW firewall, checker, and Web UI state."""
 
@@ -386,6 +394,7 @@ class ProxyManager:
             updated_config,
             active_ipv6s=[entry.ipv6 for entry in state.proxies],
         )
+        _ensure_systemd_unit_installed(self.runner, "ipv6proxy-net.service")
         self.runner.run(["systemctl", "enable", "ipv6proxy-net.service"], check=True)
         return updated_config
 
@@ -1074,6 +1083,7 @@ class ProxyManager:
             ui_port=updated_config.ui_port,
             force_ssh_port=force_ssh_port,
         )
+        _ensure_systemd_unit_installed(self.runner, "ipv6proxy-ui.service")
         self.runner.run(["systemctl", "enable", "--now", "ipv6proxy-ui.service"], check=True)
         self.runner.run(["systemctl", "restart", "ipv6proxy-ui.service"], check=True)
 
