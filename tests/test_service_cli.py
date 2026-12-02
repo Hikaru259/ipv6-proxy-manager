@@ -1186,7 +1186,7 @@ class TestCliSubcommandsAndMenu(unittest.TestCase):
         out_text = out_ok.getvalue()
         self.assertIn("1. Enable Web UI", out_text)
         self.assertIn("VPS IPv4 (198.51.100.42) or 0.0.0.0", out_text)
-        self.assertIn("Web UI bind address (Enter = default) [198.51.100.42]:", out_text)
+        self.assertIn("Web UI bind address (Enter = default: 198.51.100.42):", out_text)
         self.assertIn("Web UI enabled at https://198.51.100.42:8443 (account: admin).", out_text)
 
         cfg = self.store.load_config()
@@ -1208,7 +1208,7 @@ class TestCliSubcommandsAndMenu(unittest.TestCase):
         out_bind, err_bind = io.StringIO(), io.StringIO()
         rc_bind = main(["menu", "--lang", "en"], manager=self.mgr, stdin=stdin_bind, stdout=out_bind, stderr=err_bind)
         self.assertEqual(rc_bind, 0, err_bind.getvalue())
-        self.assertIn("Web UI bind address (Enter = default) [10.0.0.15]:", out_bind.getvalue())
+        self.assertIn("Web UI bind address (Enter = default: 10.0.0.15):", out_bind.getvalue())
         self.assertIn("Web UI enabled at http://10.0.0.15:9443 (account: ops).", out_bind.getvalue())
 
     def test_interactive_menu_ui_change_password_confirms_match(self) -> None:
@@ -1245,6 +1245,47 @@ class TestCliSubcommandsAndMenu(unittest.TestCase):
         self.assertEqual(rc_ok, 0, err_ok.getvalue())
         self.assertIn("Updated Web UI password for admin.", out_ok.getvalue())
         self.assertTrue(self.ui_auth.verify_credentials("admin", "RotatedPass123"))
+
+    def test_interactive_menu_create_explanations_and_defaults_bilingual(self) -> None:
+        self.mgr.setup_network(
+            subnet_cidr="2001:db8:17::/64",
+            gateway_ipv6="fe80::1",
+            interface="ens3",
+            routing_mode="local-route",
+            public_ipv4="198.51.100.44",
+            bind_ipv4="0.0.0.0",
+            primary_ipv6="2001:db8:17::10",
+        )
+
+        # Vietnamese: choice 4 -> count=2, enter default port/protocol/auth/user/pass/replace, then 0
+        stdin_vi = io.StringIO("4\n2\n\n\n\n\n\n\n0\n")
+        out_vi, err_vi = io.StringIO(), io.StringIO()
+        rc_vi = main(["menu", "--lang", "vi"], manager=self.mgr, stdin=stdin_vi, stdout=out_vi, stderr=err_vi)
+        self.assertEqual(rc_vi, 0, err_vi.getvalue())
+        vi_text = out_vi.getvalue()
+        self.assertIn("Ghi chú giao thức: http =", vi_text)
+        self.assertIn("Ghi chú xác thực: shared =", vi_text)
+        self.assertIn("Cổng bắt đầu (TCP port 1024-65535) (Enter = mặc định: 10000):", vi_text)
+        self.assertIn("Giao thức (http/socks5/both) (Enter = mặc định: http):", vi_text)
+        self.assertIn("Xác thực (shared/random/none) (Enter = mặc định: shared):", vi_text)
+        self.assertIn("Thay thế proxy hiện có? (y/N) (Enter = mặc định: N):", vi_text)
+        self.assertIn("Username (Enter = tự sinh ngẫu nhiên):", vi_text)
+        self.assertIn("Password (gõ không hiện ký tự, Enter = tự sinh ngẫu nhiên):", vi_text)
+
+        # English: choice 4 -> count=2, enter default port/protocol/auth/user/pass/replace, then 0
+        stdin_en = io.StringIO("4\n2\n\n\n\n\n\n\n0\n")
+        out_en, err_en = io.StringIO(), io.StringIO()
+        rc_en = main(["menu", "--lang", "en"], manager=self.mgr, stdin=stdin_en, stdout=out_en, stderr=err_en)
+        self.assertEqual(rc_en, 0, err_en.getvalue())
+        en_text = out_en.getvalue()
+        self.assertIn("Protocol guide: http =", en_text)
+        self.assertIn("Auth guide: shared =", en_text)
+        self.assertIn("Starting TCP port (1024-65535) (Enter = default: 10000):", en_text)
+        self.assertIn("Protocol (http/socks5/both) (Enter = default: http):", en_text)
+        self.assertIn("Auth mode (shared/random/none) (Enter = default: shared):", en_text)
+        self.assertIn("Replace existing proxies? (y/N) (Enter = default: N):", en_text)
+        self.assertIn("Username (Enter = auto-generate random):", en_text)
+        self.assertIn("Password (input hidden, Enter = auto-generate random):", en_text)
 
 
 if __name__ == "__main__":

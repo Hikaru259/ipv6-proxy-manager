@@ -112,40 +112,47 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "menu_exited": "Đã thoát.",
         "menu_lang_switched": "Đã chuyển ngôn ngữ sang Tiếng Việt (VI).",
         "menu_invalid_choice": "Lựa chọn không hợp lệ: {choice!r}",
+        "menu_default_suffix": " (Enter = mặc định: {default})",
         "menu_subnet": "Subnet CIDR (Enter = tự động)",
         "menu_gateway": "Gateway IPv6 (vd: 2604:6280:105:6c::1, Enter = tự động)",
         "menu_iface": "Network interface (Enter = tự động)",
-        "menu_mode": "Routing mode [local-route-ndppd/local-route/interface-addr] (Enter = mặc định)",
+        "menu_mode_hint": "  Ghi chú Routing mode: local-route-ndppd = tự phản hồi NDP, khuyên dùng cho nhiều IPv6 | local-route = nhà mạng đã route thẳng subnet | interface-addr = gắn từng IP /128 lên card mạng",
+        "menu_mode": "Routing mode (local-route-ndppd/local-route/interface-addr, Enter = mặc định)",
         "menu_pub_v4": "Public IPv4 (Enter = tự động)",
         "menu_bind_v4": "Bind IPv4 (Enter = tự động)",
         "menu_prim_v6": "IPv6 chính (vd: 2604:6280:105:6c:218::1, Enter = tự động)",
         "menu_netmask": "Netmask / Prefix IPv6 (vd: 80 hoặc 64, Enter = tự động)",
-        "menu_net_advanced": "Cấu hình nâng cao (Card mạng / Routing mode / IPv4)? [y/N]",
+        "menu_net_advanced_hint": "  (y = chỉnh tay card mạng/routing/IPv4 | N = tự động phát hiện)",
+        "menu_net_advanced": "Cấu hình nâng cao (Card mạng / Routing mode / IPv4)? (y/N)",
         "menu_subnet_computed": "-> Tự động tính Subnet CIDR: {subnet}",
         "menu_net_saved": "Đã lưu cấu hình mạng: {iface} | {subnet} | mode={mode}",
-        "menu_count": "Số lượng proxy",
+        "menu_count": "Số lượng proxy cần tạo (vd: 10, 50, 100)",
         "menu_invalid_count": "Số lượng không hợp lệ: {raw!r}",
-        "menu_start_port": "Cổng bắt đầu",
+        "menu_start_port": "Cổng bắt đầu (TCP port 1024-65535)",
         "menu_invalid_port": "Cổng không hợp lệ: {raw!r}",
-        "menu_protocol": "Giao thức [http/socks5/both]",
-        "menu_auth_mode": "Xác thực [shared/random/none]",
+        "menu_protocol_hint": "  Ghi chú giao thức: http = trình duyệt/web phổ biến | socks5 = app/TCP tổng quát | both = chia đôi 50% HTTP + 50% SOCKS5",
+        "menu_protocol": "Giao thức (http/socks5/both)",
+        "menu_auth_mode_hint": "  Ghi chú xác thực: shared = dùng chung 1 user/pass | random = mỗi proxy 1 user/pass riêng | none = không cần mật khẩu",
+        "menu_auth_mode": "Xác thực (shared/random/none)",
         "menu_invalid_auth_mode": "Chế độ xác thực không hợp lệ: {mode!r} (chọn shared, random, hoặc none)",
-        "menu_user_opt": "Username (Enter = ngẫu nhiên)",
-        "menu_pass_opt": "Password (Enter = ngẫu nhiên)",
-        "menu_replace": "Thay thế proxy hiện có? [y/N]",
+        "menu_user_opt": "Username (Enter = tự sinh ngẫu nhiên)",
+        "menu_pass_opt": "Password (gõ không hiện ký tự, Enter = tự sinh ngẫu nhiên)",
+        "menu_replace_hint": "  Ghi chú: N = giữ nguyên proxy cũ và thêm mới | y = xóa hết proxy cũ rồi tạo lại từ đầu",
+        "menu_replace": "Thay thế proxy hiện có? (y/N)",
         "menu_export_header": "\n--- Danh sách xuất (ip:port:user:pass) ---",
         "menu_export_hint": "Mẹo CLI: ipv6proxy export --format ipv6 | ipv6:port:user:pass | url | json",
-        "menu_ports_passwd": "Danh sách cổng (vd: 10000,10001 hoặc Enter = tất cả)",
-        "menu_passwd_mode": "Chế độ xác thực mới [shared/random/none]",
+        "menu_ports_passwd": "Danh sách cổng (vd: 10000,10001 hoặc Enter = áp dụng cho TẤT CẢ proxy)",
+        "menu_passwd_mode": "Chế độ xác thực mới (shared/random/none)",
         "menu_new_user": "Username mới (Enter = giữ nguyên)",
-        "menu_new_pass": "Password mới (Enter = giữ nguyên)",
+        "menu_new_pass": "Password mới (gõ không hiện ký tự, Enter = giữ nguyên)",
         "menu_creds_done": "Đã cập nhật thông tin đăng nhập cho {count} proxy.",
-        "menu_ports_rotate": "Danh sách cổng xoay IPv6 (Enter = tất cả)",
+        "menu_rotate_hint": "  Ghi chú: Giữ nguyên IPv4, port & user/pass — chỉ đổi sang địa chỉ IPv6 đi ra mới.",
+        "menu_ports_rotate": "Danh sách cổng xoay IPv6 (vd: 10000,10001 hoặc Enter = xoay TẤT CẢ)",
         "menu_rotated_done": "Đã xoay IPv6 mới cho {count} proxy.",
-        "menu_ports_check": "Danh sách cổng kiểm tra (Enter = tất cả)",
+        "menu_ports_check": "Danh sách cổng kiểm tra (vd: 10000,10001 hoặc Enter = kiểm tra TẤT CẢ)",
         "menu_check_done": "Kết quả kiểm tra: {passed}/{total} đạt (lỗi: {failed}).",
-        "menu_ports_delete": "Cổng cần xóa (vd: 10000,10001 hoặc 'all')",
-        "menu_delete_confirm_all": "Xác nhận xóa TẤT CẢ proxy? [y/N]",
+        "menu_ports_delete": "Cổng cần xóa (vd: 10000,10001 hoặc gõ 'all' để xóa tất cả)",
+        "menu_delete_confirm_all": "Xác nhận xóa TẤT CẢ proxy? (y/N)",
         "menu_delete_cancelled": "Đã hủy thao tác xóa.",
         "menu_deleted_done": "Đã xóa {count} proxy (còn lại: {remaining}).",
         "menu_ui_bar": "1. Bật Web UI  |  2. Tắt Web UI  |  3. Đổi mật khẩu Web UI  |  0. Quay lại",
@@ -155,7 +162,7 @@ _MESSAGES: dict[str, dict[str, str]] = {
             "  - IPv4 VPS ({default_bind}) hoặc 0.0.0.0: truy cập Web UI từ trình duyệt bên ngoài và tự mở cổng UFW.\n"
             "  - 127.0.0.1: chỉ truy cập nội bộ trên VPS (dùng qua SSH tunnel hoặc reverse proxy)."
         ),
-        "menu_ui_bind": "Địa chỉ bind Web UI (Enter = mặc định)",
+        "menu_ui_bind": "Địa chỉ bind Web UI",
         "menu_ui_port": "Cổng Web UI",
         "menu_ui_user": "Tên đăng nhập admin",
         "menu_ui_pw": "Mật khẩu admin (>= 10 ký tự, gõ không hiện ký tự để bảo mật)",
@@ -163,15 +170,17 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "menu_ui_pw_confirm": "Nhập lại mật khẩu để xác nhận (không hiện ký tự)",
         "menu_ui_pw_mismatch": "Mật khẩu xác nhận không khớp. Vui lòng thử lại.",
         "menu_ui_pw_empty": "Mật khẩu Web UI không được để trống",
-        "menu_ui_tls": "Bật HTTPS (TLS)? [Y/n]",
+        "menu_ui_tls_hint": "  (Y = mã hóa HTTPS an toàn, khuyên dùng | n = HTTP không mã hóa)",
+        "menu_ui_tls": "Bật HTTPS (TLS)? (Y/n)",
         "menu_ui_enabled": "Đã bật Web UI tại {scheme}://{bind}:{port} (tài khoản: {user}).",
         "menu_ui_disabled": "Đã tắt Web UI.",
         "menu_ui_pw_done": "Đã cập nhật mật khẩu Web UI cho {user}.",
-        "menu_update_url": "Base URL (Enter = dùng cấu hình hiện tại)",
-        "menu_update_pin": "Expected manifest SHA-256 (Enter = bỏ qua)",
-        "menu_uninstall_confirm": "Gõ 'YES' để xác nhận gỡ cài đặt hoàn toàn",
+        "menu_update_url": "Base URL bản phát hành (Enter = dùng mặc định cấu hình hiện tại)",
+        "menu_update_pin": "Expected manifest SHA-256 (Enter = bỏ qua kiểm tra)",
+        "menu_uninstall_confirm": "Gõ 'YES' để xác nhận gỡ cài đặt hoàn toàn (Enter để hủy)",
         "menu_uninstall_cancelled": "Đã hủy gỡ cài đặt.",
-        "menu_uninstall_keep": "Giữ lại cấu hình /etc/ipv6proxy? [y/N]",
+        "menu_uninstall_purge_hint": "  (Y = xóa sạch file cấu hình | n = giữ lại file cấu hình)",
+        "menu_uninstall_purge": "Xóa sạch cấu hình /etc/ipv6proxy? (Y/n)",
         "menu_uninstall_done": "Đã gỡ cài đặt hoàn toàn (removed_files={files}).",
     },
     "en": {
@@ -254,40 +263,47 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "menu_exited": "Exited.",
         "menu_lang_switched": "Language switched to English (EN).",
         "menu_invalid_choice": "Invalid choice: {choice!r}",
+        "menu_default_suffix": " (Enter = default: {default})",
         "menu_subnet": "Subnet CIDR (Enter = auto)",
         "menu_gateway": "IPv6 Gateway (e.g. 2604:6280:105:6c::1, Enter = auto)",
         "menu_iface": "Network interface (Enter = auto)",
-        "menu_mode": "Routing mode [local-route-ndppd/local-route/interface-addr] (Enter = default)",
+        "menu_mode_hint": "  Routing mode guide: local-route-ndppd = auto NDP responder, recommended for many IPv6 | local-route = ISP routes subnet directly | interface-addr = bind each /128 IP to NIC",
+        "menu_mode": "Routing mode (local-route-ndppd/local-route/interface-addr, Enter = default)",
         "menu_pub_v4": "Public IPv4 (Enter = auto)",
         "menu_bind_v4": "Bind IPv4 (Enter = auto)",
         "menu_prim_v6": "Primary IPv6 (e.g. 2604:6280:105:6c:218::1, Enter = auto)",
         "menu_netmask": "IPv6 Netmask / Prefix (e.g. 80 or 64, Enter = auto)",
-        "menu_net_advanced": "Advanced options (Interface / Routing mode / IPv4)? [y/N]",
+        "menu_net_advanced_hint": "  (y = manually configure interface/routing/IPv4 | N = auto-detect)",
+        "menu_net_advanced": "Advanced options (Interface / Routing mode / IPv4)? (y/N)",
         "menu_subnet_computed": "-> Computed Subnet CIDR: {subnet}",
         "menu_net_saved": "Saved network config: {iface} | {subnet} | mode={mode}",
-        "menu_count": "Number of proxies",
+        "menu_count": "Number of proxies to create (e.g. 10, 50, 100)",
         "menu_invalid_count": "Invalid proxy count: {raw!r}",
-        "menu_start_port": "Starting port",
+        "menu_start_port": "Starting TCP port (1024-65535)",
         "menu_invalid_port": "Invalid port: {raw!r}",
-        "menu_protocol": "Protocol [http/socks5/both]",
-        "menu_auth_mode": "Auth mode [shared/random/none]",
+        "menu_protocol_hint": "  Protocol guide: http = standard web/browser | socks5 = general apps/TCP | both = 50/50 split HTTP & SOCKS5",
+        "menu_protocol": "Protocol (http/socks5/both)",
+        "menu_auth_mode_hint": "  Auth guide: shared = one shared user/pass | random = unique user/pass per proxy | none = no password",
+        "menu_auth_mode": "Auth mode (shared/random/none)",
         "menu_invalid_auth_mode": "Invalid auth mode: {mode!r} (choose shared, random, or none)",
-        "menu_user_opt": "Username (Enter = random)",
-        "menu_pass_opt": "Password (Enter = random)",
-        "menu_replace": "Replace existing proxies? [y/N]",
+        "menu_user_opt": "Username (Enter = auto-generate random)",
+        "menu_pass_opt": "Password (input hidden, Enter = auto-generate random)",
+        "menu_replace_hint": "  Note: N = keep existing proxies and append | y = delete all existing proxies and recreate",
+        "menu_replace": "Replace existing proxies? (y/N)",
         "menu_export_header": "\n--- Exported List (ip:port:user:pass) ---",
         "menu_export_hint": "CLI tip: ipv6proxy export --format ipv6 | ipv6:port:user:pass | url | json",
-        "menu_ports_passwd": "Port list (e.g. 10000,10001 or Enter = all)",
-        "menu_passwd_mode": "New auth mode [shared/random/none]",
+        "menu_ports_passwd": "Port list (e.g. 10000,10001 or Enter = apply to ALL proxies)",
+        "menu_passwd_mode": "New auth mode (shared/random/none)",
         "menu_new_user": "New username (Enter = keep current)",
-        "menu_new_pass": "New password (Enter = keep current)",
+        "menu_new_pass": "New password (input hidden, Enter = keep current)",
         "menu_creds_done": "Updated credentials for {count} proxies.",
-        "menu_ports_rotate": "Ports to rotate IPv6 (Enter = all)",
+        "menu_rotate_hint": "  Note: Keeps IPv4, port & credentials unchanged — only assigns a fresh exit IPv6.",
+        "menu_ports_rotate": "Ports to rotate IPv6 (e.g. 10000,10001 or Enter = rotate ALL)",
         "menu_rotated_done": "Rotated IPv6 for {count} proxies.",
-        "menu_ports_check": "Ports to check (Enter = all)",
+        "menu_ports_check": "Ports to check (e.g. 10000,10001 or Enter = check ALL)",
         "menu_check_done": "Check result: {passed}/{total} passed (failed: {failed}).",
-        "menu_ports_delete": "Ports to delete (e.g. 10000,10001 or 'all')",
-        "menu_delete_confirm_all": "Confirm deleting ALL proxies? [y/N]",
+        "menu_ports_delete": "Ports to delete (e.g. 10000,10001 or type 'all' to delete all)",
+        "menu_delete_confirm_all": "Confirm deleting ALL proxies? (y/N)",
         "menu_delete_cancelled": "Delete cancelled.",
         "menu_deleted_done": "Deleted {count} proxies (remaining: {remaining}).",
         "menu_ui_bar": "1. Enable Web UI  |  2. Disable Web UI  |  3. Change Web UI Password  |  0. Back",
@@ -297,7 +313,7 @@ _MESSAGES: dict[str, dict[str, str]] = {
             "  - VPS IPv4 ({default_bind}) or 0.0.0.0: access Web UI from an external browser and auto-open UFW port.\n"
             "  - 127.0.0.1: local VPS access only (use via SSH tunnel or reverse proxy)."
         ),
-        "menu_ui_bind": "Web UI bind address (Enter = default)",
+        "menu_ui_bind": "Web UI bind address",
         "menu_ui_port": "Web UI port",
         "menu_ui_user": "Admin username",
         "menu_ui_pw": "Admin password (>= 10 chars, input hidden for security)",
@@ -305,15 +321,17 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "menu_ui_pw_confirm": "Confirm password (input hidden)",
         "menu_ui_pw_mismatch": "Confirmation password does not match. Please try again.",
         "menu_ui_pw_empty": "Web UI password cannot be empty",
-        "menu_ui_tls": "Enable HTTPS (TLS)? [Y/n]",
+        "menu_ui_tls_hint": "  (Y = encrypted HTTPS, recommended | n = plain HTTP)",
+        "menu_ui_tls": "Enable HTTPS (TLS)? (Y/n)",
         "menu_ui_enabled": "Web UI enabled at {scheme}://{bind}:{port} (account: {user}).",
         "menu_ui_disabled": "Web UI disabled.",
         "menu_ui_pw_done": "Updated Web UI password for {user}.",
-        "menu_update_url": "Base URL (Enter = use saved config)",
-        "menu_update_pin": "Expected manifest SHA-256 (Enter = skip)",
-        "menu_uninstall_confirm": "Type 'YES' to confirm complete uninstallation",
+        "menu_update_url": "Release Base URL (Enter = use saved default config)",
+        "menu_update_pin": "Expected manifest SHA-256 (Enter = skip check)",
+        "menu_uninstall_confirm": "Type 'YES' to confirm complete uninstallation (Enter to cancel)",
         "menu_uninstall_cancelled": "Uninstall cancelled.",
-        "menu_uninstall_keep": "Keep /etc/ipv6proxy config files? [y/N]",
+        "menu_uninstall_purge_hint": "  (Y = delete all config files | n = keep config files)",
+        "menu_uninstall_purge": "Delete /etc/ipv6proxy config files? (Y/n)",
         "menu_uninstall_done": "Uninstalled completely (removed_files={files}).",
     },
 }
@@ -1374,8 +1392,15 @@ def _handle_uninstall(
     return 0
 
 
-def _menu_prompt(inp: TextIO, out: TextIO, label: str, *, default: str | None = None) -> str:
-    suffix = f" [{default}]" if default is not None else ""
+def _menu_prompt(
+    inp: TextIO,
+    out: TextIO,
+    label: str,
+    *,
+    default: str | None = None,
+    lang: str = "vi",
+) -> str:
+    suffix = _t(lang, "menu_default_suffix", default=default) if default is not None else ""
     out.write(f"{label}{suffix}: ")
     out.flush()
     line = inp.readline()
@@ -1387,8 +1412,14 @@ def _menu_prompt(inp: TextIO, out: TextIO, label: str, *, default: str | None = 
     return cleaned
 
 
-def _menu_prompt_optional(inp: TextIO, out: TextIO, label: str) -> str | None:
-    val = _menu_prompt(inp, out, label)
+def _menu_prompt_optional(
+    inp: TextIO,
+    out: TextIO,
+    label: str,
+    *,
+    lang: str = "vi",
+) -> str | None:
+    val = _menu_prompt(inp, out, label, lang=lang)
     return val if val else None
 
 
@@ -1450,7 +1481,7 @@ def run_interactive_menu(
     while True:
         _menu_render(out, lang=current_lang)
         try:
-            choice = _menu_prompt(inp, out, _t(current_lang, "menu_prompt_choice"))
+            choice = _menu_prompt(inp, out, _t(current_lang, "menu_prompt_choice"), lang=current_lang)
         except _MenuEOF:
             return 0
 
@@ -1468,12 +1499,19 @@ def run_interactive_menu(
                 status = manager.get_status()
                 _write_line(out, _format_status(status, lang=current_lang))
             elif choice == "2":
-                raw_primary = _menu_prompt_optional(inp, out, _t(current_lang, "menu_prim_v6"))
+                raw_primary = _menu_prompt_optional(inp, out, _t(current_lang, "menu_prim_v6"), lang=current_lang)
                 raw_netmask: str | None = None
                 if raw_primary is not None and "/" not in raw_primary:
-                    raw_netmask = _menu_prompt_optional(inp, out, _t(current_lang, "menu_netmask"))
-                gateway = _menu_prompt_optional(inp, out, _t(current_lang, "menu_gateway"))
-                adv = _menu_prompt(inp, out, _t(current_lang, "menu_net_advanced"), default="N")
+                    raw_netmask = _menu_prompt_optional(inp, out, _t(current_lang, "menu_netmask"), lang=current_lang)
+                gateway = _menu_prompt_optional(inp, out, _t(current_lang, "menu_gateway"), lang=current_lang)
+                _write_line(out, _t(current_lang, "menu_net_advanced_hint"))
+                adv = _menu_prompt(
+                    inp,
+                    out,
+                    _t(current_lang, "menu_net_advanced"),
+                    default="N",
+                    lang=current_lang,
+                )
                 prim_v6, computed_subnet = _resolve_ipv6_and_subnet(raw_primary, raw_netmask, None)
                 adv_subnet: str | None = None
                 iface: str | None = None
@@ -1482,11 +1520,12 @@ def run_interactive_menu(
                 bind_v4: str | None = None
                 if adv.strip().lower() in {"y", "yes"}:
                     if computed_subnet is None:
-                        adv_subnet = _menu_prompt_optional(inp, out, _t(current_lang, "menu_subnet"))
-                    iface = _menu_prompt_optional(inp, out, _t(current_lang, "menu_iface"))
-                    mode = _menu_prompt_optional(inp, out, _t(current_lang, "menu_mode"))
-                    pub_v4 = _menu_prompt_optional(inp, out, _t(current_lang, "menu_pub_v4"))
-                    bind_v4 = _menu_prompt_optional(inp, out, _t(current_lang, "menu_bind_v4"))
+                        adv_subnet = _menu_prompt_optional(inp, out, _t(current_lang, "menu_subnet"), lang=current_lang)
+                    iface = _menu_prompt_optional(inp, out, _t(current_lang, "menu_iface"), lang=current_lang)
+                    _write_line(out, _t(current_lang, "menu_mode_hint"))
+                    mode = _menu_prompt_optional(inp, out, _t(current_lang, "menu_mode"), lang=current_lang)
+                    pub_v4 = _menu_prompt_optional(inp, out, _t(current_lang, "menu_pub_v4"), lang=current_lang)
+                    bind_v4 = _menu_prompt_optional(inp, out, _t(current_lang, "menu_bind_v4"), lang=current_lang)
                 prim_v6, subnet = _resolve_ipv6_and_subnet(raw_primary, raw_netmask, adv_subnet)
                 if subnet is not None and adv_subnet is None:
                     _write_line(out, _t(current_lang, "menu_subnet_computed", subnet=subnet))
@@ -1513,15 +1552,33 @@ def run_interactive_menu(
                 )
             elif choice == "3":
                 _write_line(out, _t(current_lang, "menu_ui_bar"))
-                sub = _menu_prompt(inp, out, _t(current_lang, "menu_ui_choice"), default="0")
+                sub = _menu_prompt(inp, out, _t(current_lang, "menu_ui_choice"), default="0", lang=current_lang)
                 if sub == "1":
                     default_bind = _default_ui_bind_from_manager(manager)
                     _write_line(out, _t(current_lang, "menu_ui_bind_hint", default_bind=default_bind))
-                    bind = _menu_prompt(inp, out, _t(current_lang, "menu_ui_bind"), default=default_bind)
-                    raw_port = _menu_prompt(inp, out, _t(current_lang, "menu_ui_port"), default="8443")
+                    bind = _menu_prompt(
+                        inp,
+                        out,
+                        _t(current_lang, "menu_ui_bind"),
+                        default=default_bind,
+                        lang=current_lang,
+                    )
+                    raw_port = _menu_prompt(
+                        inp,
+                        out,
+                        _t(current_lang, "menu_ui_port"),
+                        default="8443",
+                        lang=current_lang,
+                    )
                     if not raw_port.isdigit():
                         raise ProxyServiceError(_t(current_lang, "menu_invalid_port", raw=raw_port))
-                    user = _menu_prompt(inp, out, _t(current_lang, "menu_ui_user"), default="admin")
+                    user = _menu_prompt(
+                        inp,
+                        out,
+                        _t(current_lang, "menu_ui_user"),
+                        default="admin",
+                        lang=current_lang,
+                    )
                     password = _menu_prompt_secret(inp, out, _t(current_lang, "menu_ui_pw"), secrets_list)
                     if not password:
                         raise ProxyServiceError(_t(current_lang, "menu_ui_pw_empty"))
@@ -1533,7 +1590,14 @@ def run_interactive_menu(
                     )
                     if password != confirm_password:
                         raise ProxyServiceError(_t(current_lang, "menu_ui_pw_mismatch"))
-                    tls_ans = _menu_prompt(inp, out, _t(current_lang, "menu_ui_tls"), default="Y")
+                    _write_line(out, _t(current_lang, "menu_ui_tls_hint"))
+                    tls_ans = _menu_prompt(
+                        inp,
+                        out,
+                        _t(current_lang, "menu_ui_tls"),
+                        default="Y",
+                        lang=current_lang,
+                    )
                     res = manager.enable_ui(
                         bind=bind,
                         port=int(raw_port),
@@ -1556,7 +1620,13 @@ def run_interactive_menu(
                     manager.disable_ui()
                     _write_line(out, _t(current_lang, "menu_ui_disabled"))
                 elif sub == "3":
-                    user = _menu_prompt(inp, out, _t(current_lang, "menu_ui_user"), default="admin")
+                    user = _menu_prompt(
+                        inp,
+                        out,
+                        _t(current_lang, "menu_ui_user"),
+                        default="admin",
+                        lang=current_lang,
+                    )
                     password = _menu_prompt_secret(inp, out, _t(current_lang, "menu_ui_pw_new"), secrets_list)
                     if not password:
                         raise ProxyServiceError(_t(current_lang, "menu_ui_pw_empty"))
@@ -1571,32 +1641,54 @@ def run_interactive_menu(
                     manager.set_ui_password(user, password)
                     _write_line(out, _t(current_lang, "menu_ui_pw_done", user=user))
             elif choice == "4":
-                raw_count = _menu_prompt(inp, out, _t(current_lang, "menu_count"))
+                raw_count = _menu_prompt(inp, out, _t(current_lang, "menu_count"), lang=current_lang)
                 if not raw_count.isdigit():
                     raise ProxyServiceError(_t(current_lang, "menu_invalid_count", raw=raw_count))
                 count = int(raw_count)
-                raw_start = _menu_prompt(inp, out, _t(current_lang, "menu_start_port"), default="10000")
+                raw_start = _menu_prompt(
+                    inp,
+                    out,
+                    _t(current_lang, "menu_start_port"),
+                    default="10000",
+                    lang=current_lang,
+                )
                 if not raw_start.isdigit():
                     raise ProxyServiceError(_t(current_lang, "menu_invalid_port", raw=raw_start))
                 start_port = int(raw_start)
-                protocol = _menu_prompt(inp, out, _t(current_lang, "menu_protocol"), default="http")
+                _write_line(out, _t(current_lang, "menu_protocol_hint"))
+                protocol = _menu_prompt(
+                    inp,
+                    out,
+                    _t(current_lang, "menu_protocol"),
+                    default="http",
+                    lang=current_lang,
+                )
+                _write_line(out, _t(current_lang, "menu_auth_mode_hint"))
                 auth_mode = _menu_prompt(
                     inp,
                     out,
                     _t(current_lang, "menu_auth_mode"),
                     default="shared",
+                    lang=current_lang,
                 ).strip().lower()
                 if auth_mode not in _AUTH_MODES:
                     raise ProxyServiceError(_t(current_lang, "menu_invalid_auth_mode", mode=auth_mode))
                 shared_user = None
                 shared_pass = None
                 if auth_mode == "shared":
-                    shared_user = _menu_prompt_optional(inp, out, _t(current_lang, "menu_user_opt"))
+                    shared_user = _menu_prompt_optional(inp, out, _t(current_lang, "menu_user_opt"), lang=current_lang)
                     raw_pw = _menu_prompt_secret(inp, out, _t(current_lang, "menu_pass_opt"), secrets_list)
                     shared_pass = raw_pw if raw_pw else None
                 elif auth_mode == "none":
                     _write_line(out, _t(current_lang, "warn_no_auth"))
-                replace_ans = _menu_prompt(inp, out, _t(current_lang, "menu_replace"), default="N")
+                _write_line(out, _t(current_lang, "menu_replace_hint"))
+                replace_ans = _menu_prompt(
+                    inp,
+                    out,
+                    _t(current_lang, "menu_replace"),
+                    default="N",
+                    lang=current_lang,
+                )
                 res = manager.create_proxies(
                     count=count,
                     start_port=start_port,
@@ -1620,13 +1712,15 @@ def run_interactive_menu(
                     out.flush()
                     _write_line(out, _t(current_lang, "menu_export_hint"))
             elif choice == "6":
-                raw_ports = _menu_prompt_optional(inp, out, _t(current_lang, "menu_ports_passwd"))
+                raw_ports = _menu_prompt_optional(inp, out, _t(current_lang, "menu_ports_passwd"), lang=current_lang)
                 ports = _parse_ports_csv(raw_ports) if raw_ports is not None else None
+                _write_line(out, _t(current_lang, "menu_auth_mode_hint"))
                 auth_mode = _menu_prompt(
                     inp,
                     out,
                     _t(current_lang, "menu_passwd_mode"),
                     default="shared",
+                    lang=current_lang,
                 ).strip().lower()
                 if auth_mode not in _AUTH_MODES:
                     raise ProxyServiceError(_t(current_lang, "menu_invalid_auth_mode", mode=auth_mode))
@@ -1636,7 +1730,7 @@ def run_interactive_menu(
                     res = manager.update_credentials(ports=ports, auth_mode="none")
                     _write_line(out, _t(current_lang, "warn_no_auth"))
                 else:
-                    new_user = _menu_prompt_optional(inp, out, _t(current_lang, "menu_new_user"))
+                    new_user = _menu_prompt_optional(inp, out, _t(current_lang, "menu_new_user"), lang=current_lang)
                     raw_pw = _menu_prompt_secret(inp, out, _t(current_lang, "menu_new_pass"), secrets_list)
                     new_pass = raw_pw if raw_pw else None
                     res = manager.update_credentials(
@@ -1648,12 +1742,13 @@ def run_interactive_menu(
                     )
                 _write_line(out, _t(current_lang, "menu_creds_done", count=len(res["updated"])))
             elif choice == "7":
-                raw_ports = _menu_prompt_optional(inp, out, _t(current_lang, "menu_ports_rotate"))
+                _write_line(out, _t(current_lang, "menu_rotate_hint"))
+                raw_ports = _menu_prompt_optional(inp, out, _t(current_lang, "menu_ports_rotate"), lang=current_lang)
                 ports = _parse_ports_csv(raw_ports) if raw_ports is not None else None
                 res = manager.rotate_proxies(ports=ports)
                 _write_line(out, _t(current_lang, "menu_rotated_done", count=len(res["rotated"])))
             elif choice == "8":
-                raw_ports = _menu_prompt_optional(inp, out, _t(current_lang, "menu_ports_check"))
+                raw_ports = _menu_prompt_optional(inp, out, _t(current_lang, "menu_ports_check"), lang=current_lang)
                 ports = _parse_ports_csv(raw_ports) if raw_ports is not None else None
                 summary = manager.check_proxies(ports=ports)
                 _write_line(
@@ -1667,9 +1762,15 @@ def run_interactive_menu(
                     ),
                 )
             elif choice == "9":
-                raw_ports = _menu_prompt(inp, out, _t(current_lang, "menu_ports_delete"))
+                raw_ports = _menu_prompt(inp, out, _t(current_lang, "menu_ports_delete"), lang=current_lang)
                 if raw_ports.lower() == "all":
-                    confirm = _menu_prompt(inp, out, _t(current_lang, "menu_delete_confirm_all"), default="N")
+                    confirm = _menu_prompt(
+                        inp,
+                        out,
+                        _t(current_lang, "menu_delete_confirm_all"),
+                        default="N",
+                        lang=current_lang,
+                    )
                     if confirm.lower() not in {"y", "yes"}:
                         _write_line(out, _t(current_lang, "menu_delete_cancelled"))
                         continue
@@ -1687,8 +1788,8 @@ def run_interactive_menu(
                     ),
                 )
             elif choice == "10":
-                url = _menu_prompt_optional(inp, out, _t(current_lang, "menu_update_url"))
-                pin = _menu_prompt_optional(inp, out, _t(current_lang, "menu_update_pin"))
+                url = _menu_prompt_optional(inp, out, _t(current_lang, "menu_update_url"), lang=current_lang)
+                pin = _menu_prompt_optional(inp, out, _t(current_lang, "menu_update_pin"), lang=current_lang)
                 _run_update(
                     manager,
                     base_url=url,
@@ -1701,12 +1802,19 @@ def run_interactive_menu(
                     lang=current_lang,
                 )
             elif choice == "11":
-                confirm = _menu_prompt(inp, out, _t(current_lang, "menu_uninstall_confirm"))
+                confirm = _menu_prompt(inp, out, _t(current_lang, "menu_uninstall_confirm"), lang=current_lang)
                 if confirm != "YES":
                     _write_line(out, _t(current_lang, "menu_uninstall_cancelled"))
                     continue
-                keep_ans = _menu_prompt(inp, out, _t(current_lang, "menu_uninstall_keep"), default="N")
-                res = manager.uninstall(purge_config=keep_ans.lower() not in {"y", "yes"})
+                _write_line(out, _t(current_lang, "menu_uninstall_purge_hint"))
+                purge_ans = _menu_prompt(
+                    inp,
+                    out,
+                    _t(current_lang, "menu_uninstall_purge"),
+                    default="Y",
+                    lang=current_lang,
+                )
+                res = manager.uninstall(purge_config=purge_ans.lower() not in {"n", "no"})
                 _write_line(
                     out,
                     _t(current_lang, "menu_uninstall_done", files=len(res["removed_files"])),
