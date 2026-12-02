@@ -1075,6 +1075,7 @@ class ProxyManager:
             force_ssh_port=force_ssh_port,
         )
         self.runner.run(["systemctl", "enable", "--now", "ipv6proxy-ui.service"], check=True)
+        self.runner.run(["systemctl", "restart", "ipv6proxy-ui.service"], check=True)
 
         return {
             "ui_enabled": True,

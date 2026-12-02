@@ -286,6 +286,7 @@ class TestProxyManagerLifecycle(unittest.TestCase):
         self.assertTrue(runner.path_exists(self.cert_path))
         self.assertTrue(runner.path_exists(self.key_path))
         self.assertIn(["systemctl", "enable", "--now", "ipv6proxy-ui.service"], [c for c, _ in runner.commands])
+        self.assertIn(["systemctl", "restart", "ipv6proxy-ui.service"], [c for c, _ in runner.commands])
         self.assertFalse(
             any(TAG_UI_PORT in cmd for cmd, _ in runner.commands if cmd[:2] == ["ufw", "allow"])
         )
@@ -1148,6 +1149,96 @@ class TestCliSubcommandsAndMenu(unittest.TestCase):
         self.assertEqual(cfg.subnet_cidr, "2604:6280:105:6c:218::/80")
         self.assertEqual(cfg.primary_ipv6, "2604:6280:105:6c:218::1")
         self.assertEqual(cfg.gateway_ipv6, "2604:6280:105:6c::1")
+
+    def test_interactive_menu_ui_enable_defaults_to_vps_ipv4_and_confirms_password(self) -> None:
+        # Configure network with bind_ipv4="0.0.0.0" and public_ipv4="198.51.100.42"
+        # -> _default_ui_bind_from_manager falls back to public_ipv4 ("198.51.100.42")
+        self.mgr.setup_network(
+            subnet_cidr="2001:db8:15::/64",
+            gateway_ipv6="fe80::1",
+            interface="ens3",
+            routing_mode="local-route",
+            public_ipv4="198.51.100.42",
+            bind_ipv4="0.0.0.0",
+            primary_ipv6="2001:db8:15::10",
+        )
+
+        # First: mismatched confirmation password -> rejected cleanly without enabling UI
+        stdin_bad = io.StringIO("9\n1\n\n8443\nadmin\nStrongUiPass123\nWrongConfirm123\n0\n")
+        out_bad, err_bad = io.StringIO(), io.StringIO()
+        rc_bad = main(["menu", "--lang", "en"], manager=self.mgr, stdin=stdin_bad, stdout=out_bad, stderr=err_bad)
+        self.assertEqual(rc_bad, 0)
+        self.assertIn("Confirmation password does not match", err_bad.getvalue())
+        self.assertFalse(self.store.load_config().ui_enabled)
+        self.assertFalse(self.ui_auth.is_configured())
+
+        # Second: matching confirmation password, accept default bind/port/user/TLS
+        self.runner.commands.clear()
+        stdin_ok = io.StringIO("9\n1\n\n\n\nStrongUiPass123\nStrongUiPass123\n\n0\n")
+        out_ok, err_ok = io.StringIO(), io.StringIO()
+        rc_ok = main(["menu", "--lang", "en"], manager=self.mgr, stdin=stdin_ok, stdout=out_ok, stderr=err_ok)
+        self.assertEqual(rc_ok, 0, err_ok.getvalue())
+        out_text = out_ok.getvalue()
+        self.assertIn("VPS IPv4 (198.51.100.42) or 0.0.0.0", out_text)
+        self.assertIn("Web UI bind address (Enter = default) [198.51.100.42]:", out_text)
+        self.assertIn("Web UI enabled at https://198.51.100.42:8443 (account: admin).", out_text)
+
+        cfg = self.store.load_config()
+        self.assertTrue(cfg.ui_enabled)
+        self.assertEqual(cfg.ui_bind, "198.51.100.42")
+        self.assertEqual(cfg.ui_port, 8443)
+        self.assertTrue(cfg.ui_tls)
+        self.assertTrue(self.ui_auth.verify_credentials("admin", "StrongUiPass123"))
+
+        cmds = [c for c, _ in self.runner.commands]
+        enable_idx = cmds.index(["systemctl", "enable", "--now", "ipv6proxy-ui.service"])
+        restart_idx = cmds.index(["systemctl", "restart", "ipv6proxy-ui.service"])
+        self.assertGreater(restart_idx, enable_idx)
+
+        # Also verify explicit non-wildcard bind_ipv4 takes precedence over public_ipv4
+        cfg.bind_ipv4 = "10.0.0.15"
+        self.store.save_config(cfg)
+        stdin_bind = io.StringIO("9\n1\n\n9443\nops\nAnotherStrongPass1\nAnotherStrongPass1\nn\n0\n")
+        out_bind, err_bind = io.StringIO(), io.StringIO()
+        rc_bind = main(["menu", "--lang", "en"], manager=self.mgr, stdin=stdin_bind, stdout=out_bind, stderr=err_bind)
+        self.assertEqual(rc_bind, 0, err_bind.getvalue())
+        self.assertIn("Web UI bind address (Enter = default) [10.0.0.15]:", out_bind.getvalue())
+        self.assertIn("Web UI enabled at http://10.0.0.15:9443 (account: ops).", out_bind.getvalue())
+
+    def test_interactive_menu_ui_change_password_confirms_match(self) -> None:
+        self.mgr.setup_network(
+            subnet_cidr="2001:db8:16::/64",
+            gateway_ipv6="fe80::1",
+            interface="ens3",
+            routing_mode="local-route",
+            public_ipv4="198.51.100.43",
+            bind_ipv4="10.0.0.16",
+            primary_ipv6="2001:db8:16::10",
+        )
+        self.mgr.enable_ui(
+            bind="10.0.0.16",
+            port=8443,
+            username="admin",
+            password="InitialStrongPass1",
+            tls=True,
+        )
+
+        # Mismatch rejects without rotating password
+        stdin_bad = io.StringIO("9\n3\nadmin\nRotatedPass123\nMismatchPass123\n0\n")
+        out_bad, err_bad = io.StringIO(), io.StringIO()
+        rc_bad = main(["menu", "--lang", "en"], manager=self.mgr, stdin=stdin_bad, stdout=out_bad, stderr=err_bad)
+        self.assertEqual(rc_bad, 0)
+        self.assertIn("Confirmation password does not match", err_bad.getvalue())
+        self.assertTrue(self.ui_auth.verify_credentials("admin", "InitialStrongPass1"))
+        self.assertFalse(self.ui_auth.verify_credentials("admin", "RotatedPass123"))
+
+        # Matching confirmation updates password
+        stdin_ok = io.StringIO("9\n3\nadmin\nRotatedPass123\nRotatedPass123\n0\n")
+        out_ok, err_ok = io.StringIO(), io.StringIO()
+        rc_ok = main(["menu", "--lang", "en"], manager=self.mgr, stdin=stdin_ok, stdout=out_ok, stderr=err_ok)
+        self.assertEqual(rc_ok, 0, err_ok.getvalue())
+        self.assertIn("Updated Web UI password for admin.", out_ok.getvalue())
+        self.assertTrue(self.ui_auth.verify_credentials("admin", "RotatedPass123"))
 
 
 if __name__ == "__main__":

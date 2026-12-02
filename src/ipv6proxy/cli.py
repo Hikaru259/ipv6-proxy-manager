@@ -19,7 +19,7 @@ from . import __version__
 from .engine_3proxy import ProxyApplyError
 from .firewall import FirewallSafetyError
 from .models import VALID_PROXY_PROTOCOLS, VALID_ROUTING_MODES, validate_port
-from .network import NetworkCapabilityError, NetworkRoutingError
+from .network import NetworkCapabilityError, NetworkRoutingError, detect_network_info
 from .runner import CommandExecutionError, SubprocessRunner
 from .service import ProxyManager, ProxyServiceError
 from .store import JsonStore, StoreError
@@ -150,14 +150,21 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "menu_deleted_done": "Đã xóa {count} proxy (còn lại: {remaining}).",
         "menu_ui_bar": "1. Bật Web UI  |  2. Tắt Web UI  |  3. Đổi mật khẩu Web UI  |  0. Quay lại",
         "menu_ui_choice": "Chọn mục Web UI",
-        "menu_ui_bind": "Địa chỉ bind (127.0.0.1 hoặc 0.0.0.0)",
+        "menu_ui_bind_hint": (
+            "Ghi chú địa chỉ bind (nơi Web UI lắng nghe):\n"
+            "  - IPv4 VPS ({default_bind}) hoặc 0.0.0.0: truy cập Web UI từ trình duyệt bên ngoài và tự mở cổng UFW.\n"
+            "  - 127.0.0.1: chỉ truy cập nội bộ trên VPS (dùng qua SSH tunnel hoặc reverse proxy)."
+        ),
+        "menu_ui_bind": "Địa chỉ bind Web UI (Enter = mặc định)",
         "menu_ui_port": "Cổng Web UI",
         "menu_ui_user": "Tên đăng nhập admin",
-        "menu_ui_pw": "Mật khẩu admin (>= 10 ký tự)",
-        "menu_ui_pw_new": "Mật khẩu mới (>= 10 ký tự)",
+        "menu_ui_pw": "Mật khẩu admin (>= 10 ký tự, gõ không hiện ký tự để bảo mật)",
+        "menu_ui_pw_new": "Mật khẩu mới (>= 10 ký tự, gõ không hiện ký tự để bảo mật)",
+        "menu_ui_pw_confirm": "Nhập lại mật khẩu để xác nhận (không hiện ký tự)",
+        "menu_ui_pw_mismatch": "Mật khẩu xác nhận không khớp. Vui lòng thử lại.",
         "menu_ui_pw_empty": "Mật khẩu Web UI không được để trống",
         "menu_ui_tls": "Bật HTTPS (TLS)? [Y/n]",
-        "menu_ui_enabled": "Đã bật Web UI tại {bind}:{port}.",
+        "menu_ui_enabled": "Đã bật Web UI tại {scheme}://{bind}:{port} (tài khoản: {user}).",
         "menu_ui_disabled": "Đã tắt Web UI.",
         "menu_ui_pw_done": "Đã cập nhật mật khẩu Web UI cho {user}.",
         "menu_update_url": "Base URL (Enter = dùng cấu hình hiện tại)",
@@ -285,14 +292,21 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "menu_deleted_done": "Deleted {count} proxies (remaining: {remaining}).",
         "menu_ui_bar": "1. Enable Web UI  |  2. Disable Web UI  |  3. Change Web UI Password  |  0. Back",
         "menu_ui_choice": "Select Web UI action",
-        "menu_ui_bind": "Bind address (127.0.0.1 or 0.0.0.0)",
+        "menu_ui_bind_hint": (
+            "Note on bind address (where Web UI listens):\n"
+            "  - VPS IPv4 ({default_bind}) or 0.0.0.0: access Web UI from an external browser and auto-open UFW port.\n"
+            "  - 127.0.0.1: local VPS access only (use via SSH tunnel or reverse proxy)."
+        ),
+        "menu_ui_bind": "Web UI bind address (Enter = default)",
         "menu_ui_port": "Web UI port",
         "menu_ui_user": "Admin username",
-        "menu_ui_pw": "Admin password (>= 10 chars)",
-        "menu_ui_pw_new": "New password (>= 10 chars)",
+        "menu_ui_pw": "Admin password (>= 10 chars, input hidden for security)",
+        "menu_ui_pw_new": "New password (>= 10 chars, input hidden for security)",
+        "menu_ui_pw_confirm": "Confirm password (input hidden)",
+        "menu_ui_pw_mismatch": "Confirmation password does not match. Please try again.",
         "menu_ui_pw_empty": "Web UI password cannot be empty",
         "menu_ui_tls": "Enable HTTPS (TLS)? [Y/n]",
-        "menu_ui_enabled": "Web UI enabled on {bind}:{port}.",
+        "menu_ui_enabled": "Web UI enabled at {scheme}://{bind}:{port} (account: {user}).",
         "menu_ui_disabled": "Web UI disabled.",
         "menu_ui_pw_done": "Updated Web UI password for {user}.",
         "menu_update_url": "Base URL (Enter = use saved config)",
@@ -772,6 +786,40 @@ def _display_host_from_manager(manager: ProxyManager) -> str:
     if cfg.bind_ipv4.strip() and cfg.bind_ipv4.strip() != "0.0.0.0":
         return cfg.bind_ipv4.strip()
     return "127.0.0.1"
+
+
+def _usable_nonloopback_ipv4(raw: str | None) -> str | None:
+    cleaned = (raw or "").strip()
+    if not cleaned:
+        return None
+    try:
+        addr = ipaddress.IPv4Address(cleaned)
+    except ValueError:
+        return None
+    if addr.is_unspecified or addr.is_loopback:
+        return None
+    return str(addr)
+
+
+def _default_ui_bind_from_manager(manager: ProxyManager) -> str:
+    try:
+        cfg = manager.store.load_config()
+    except Exception:
+        cfg = None
+    if cfg is not None:
+        for candidate in (cfg.bind_ipv4, cfg.public_ipv4):
+            valid = _usable_nonloopback_ipv4(candidate)
+            if valid is not None:
+                return valid
+    try:
+        detected = detect_network_info(manager.runner, probe_public_ipv4=False)
+    except Exception:
+        detected = None
+    if detected is not None:
+        valid = _usable_nonloopback_ipv4(detected.bind_ipv4)
+        if valid is not None:
+            return valid
+    return "0.0.0.0"
 
 
 def _run_update(
@@ -1583,7 +1631,9 @@ def run_interactive_menu(
                 _write_line(out, _t(current_lang, "menu_ui_bar"))
                 sub = _menu_prompt(inp, out, _t(current_lang, "menu_ui_choice"), default="0")
                 if sub == "1":
-                    bind = _menu_prompt(inp, out, _t(current_lang, "menu_ui_bind"), default="127.0.0.1")
+                    default_bind = _default_ui_bind_from_manager(manager)
+                    _write_line(out, _t(current_lang, "menu_ui_bind_hint", default_bind=default_bind))
+                    bind = _menu_prompt(inp, out, _t(current_lang, "menu_ui_bind"), default=default_bind)
                     raw_port = _menu_prompt(inp, out, _t(current_lang, "menu_ui_port"), default="8443")
                     if not raw_port.isdigit():
                         raise ProxyServiceError(_t(current_lang, "menu_invalid_port", raw=raw_port))
@@ -1591,6 +1641,14 @@ def run_interactive_menu(
                     password = _menu_prompt_secret(inp, out, _t(current_lang, "menu_ui_pw"), secrets_list)
                     if not password:
                         raise ProxyServiceError(_t(current_lang, "menu_ui_pw_empty"))
+                    confirm_password = _menu_prompt_secret(
+                        inp,
+                        out,
+                        _t(current_lang, "menu_ui_pw_confirm"),
+                        secrets_list,
+                    )
+                    if password != confirm_password:
+                        raise ProxyServiceError(_t(current_lang, "menu_ui_pw_mismatch"))
                     tls_ans = _menu_prompt(inp, out, _t(current_lang, "menu_ui_tls"), default="Y")
                     res = manager.enable_ui(
                         bind=bind,
@@ -1601,7 +1659,14 @@ def run_interactive_menu(
                     )
                     _write_line(
                         out,
-                        _t(current_lang, "menu_ui_enabled", bind=res["ui_bind"], port=res["ui_port"]),
+                        _t(
+                            current_lang,
+                            "menu_ui_enabled",
+                            scheme="https" if res["ui_tls"] else "http",
+                            bind=res["ui_bind"],
+                            port=res["ui_port"],
+                            user=user,
+                        ),
                     )
                 elif sub == "2":
                     manager.disable_ui()
@@ -1611,6 +1676,14 @@ def run_interactive_menu(
                     password = _menu_prompt_secret(inp, out, _t(current_lang, "menu_ui_pw_new"), secrets_list)
                     if not password:
                         raise ProxyServiceError(_t(current_lang, "menu_ui_pw_empty"))
+                    confirm_password = _menu_prompt_secret(
+                        inp,
+                        out,
+                        _t(current_lang, "menu_ui_pw_confirm"),
+                        secrets_list,
+                    )
+                    if password != confirm_password:
+                        raise ProxyServiceError(_t(current_lang, "menu_ui_pw_mismatch"))
                     manager.set_ui_password(user, password)
                     _write_line(out, _t(current_lang, "menu_ui_pw_done", user=user))
             elif choice == "10":
