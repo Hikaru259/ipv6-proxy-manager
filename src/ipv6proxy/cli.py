@@ -97,13 +97,13 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "menu_title": "        IPv6 Proxy Manager (ipv6proxy)    ",
         "menu_1": " 1. Kiểm tra & Bật IPv6 / Trạng thái hệ thống",
         "menu_2": " 2. Cấu hình IPv6 chính / Subnet / Gateway",
-        "menu_3": " 3. Tạo hàng loạt IPv6 Proxy",
-        "menu_4": " 4. Xem & Xuất danh sách Proxy",
-        "menu_5": " 5. Đổi User/Pass hoặc chế độ xác thực Proxy",
-        "menu_6": " 6. Xoay (Rotate) IPv6 mới",
-        "menu_7": " 7. Kiểm tra sống/chết & Exit IPv6",
-        "menu_8": " 8. Xóa Proxy",
-        "menu_9": " 9. Quản lý Web UI tùy chọn",
+        "menu_3": " 3. Quản lý Web UI (dùng giao diện web để tạo & quản lý Proxy dễ dàng)",
+        "menu_4": " 4. Tạo hàng loạt IPv6 Proxy",
+        "menu_5": " 5. Xem & Xuất danh sách Proxy",
+        "menu_6": " 6. Đổi User/Pass hoặc chế độ xác thực Proxy",
+        "menu_7": " 7. Xoay (Rotate) IPv6 mới",
+        "menu_8": " 8. Kiểm tra sống/chết & Exit IPv6",
+        "menu_9": " 9. Xóa Proxy",
         "menu_10": "10. Cập nhật công cụ",
         "menu_11": "11. Gỡ cài đặt hoàn toàn",
         "menu_12": "12. Chuyển ngôn ngữ -> English (EN)",
@@ -239,13 +239,13 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "menu_title": "        IPv6 Proxy Manager (ipv6proxy)    ",
         "menu_1": " 1. Check & Enable IPv6 / System Status",
         "menu_2": " 2. Configure Primary IPv6 / Subnet / Gateway",
-        "menu_3": " 3. Create Batch IPv6 Proxies",
-        "menu_4": " 4. View & Export Proxy List",
-        "menu_5": " 5. Change Proxy Credentials / Auth Mode",
-        "menu_6": " 6. Rotate IPv6 Exit Addresses",
-        "menu_7": " 7. Check Proxy Liveness & IPv6 Exit",
-        "menu_8": " 8. Delete Proxies",
-        "menu_9": " 9. Manage Optional Web UI",
+        "menu_3": " 3. Manage Web UI (use web interface to create & manage proxies easily)",
+        "menu_4": " 4. Create IPv6 Proxies (Batch)",
+        "menu_5": " 5. View & Export Proxy List",
+        "menu_6": " 6. Change Proxy Auth / Credentials",
+        "menu_7": " 7. Rotate IPv6 Addresses",
+        "menu_8": " 8. Check Live Status & Exit IPv6",
+        "menu_9": " 9. Delete Proxies",
         "menu_10": "10. Update ipv6proxy",
         "menu_11": "11. Uninstall Completely",
         "menu_12": "12. Switch language -> Tiếng Việt (VI)",
@@ -1512,122 +1512,6 @@ def run_interactive_menu(
                     ),
                 )
             elif choice == "3":
-                raw_count = _menu_prompt(inp, out, _t(current_lang, "menu_count"))
-                if not raw_count.isdigit():
-                    raise ProxyServiceError(_t(current_lang, "menu_invalid_count", raw=raw_count))
-                count = int(raw_count)
-                raw_start = _menu_prompt(inp, out, _t(current_lang, "menu_start_port"), default="10000")
-                if not raw_start.isdigit():
-                    raise ProxyServiceError(_t(current_lang, "menu_invalid_port", raw=raw_start))
-                start_port = int(raw_start)
-                protocol = _menu_prompt(inp, out, _t(current_lang, "menu_protocol"), default="http")
-                auth_mode = _menu_prompt(
-                    inp,
-                    out,
-                    _t(current_lang, "menu_auth_mode"),
-                    default="shared",
-                ).strip().lower()
-                if auth_mode not in _AUTH_MODES:
-                    raise ProxyServiceError(_t(current_lang, "menu_invalid_auth_mode", mode=auth_mode))
-                shared_user = None
-                shared_pass = None
-                if auth_mode == "shared":
-                    shared_user = _menu_prompt_optional(inp, out, _t(current_lang, "menu_user_opt"))
-                    raw_pw = _menu_prompt_secret(inp, out, _t(current_lang, "menu_pass_opt"), secrets_list)
-                    shared_pass = raw_pw if raw_pw else None
-                elif auth_mode == "none":
-                    _write_line(out, _t(current_lang, "warn_no_auth"))
-                replace_ans = _menu_prompt(inp, out, _t(current_lang, "menu_replace"), default="N")
-                res = manager.create_proxies(
-                    count=count,
-                    start_port=start_port,
-                    protocol=protocol,
-                    auth_mode=auth_mode,
-                    shared_user=shared_user,
-                    shared_pass=shared_pass,
-                    replace_existing=replace_ans.lower() in {"y", "yes"},
-                )
-                _write_line(
-                    out,
-                    _t(current_lang, "created_proxies", count=len(res["created"]), total=res["total"]),
-                )
-            elif choice == "4":
-                proxies = manager.list_proxies()
-                host = _display_host_from_manager(manager)
-                _write_line(out, _format_proxy_table(proxies, host, lang=current_lang))
-                if proxies:
-                    _write_line(out, _t(current_lang, "menu_export_header"))
-                    out.write(manager.export_proxies(fmt="ip:port:user:pass"))
-                    out.flush()
-                    _write_line(out, _t(current_lang, "menu_export_hint"))
-            elif choice == "5":
-                raw_ports = _menu_prompt_optional(inp, out, _t(current_lang, "menu_ports_passwd"))
-                ports = _parse_ports_csv(raw_ports) if raw_ports is not None else None
-                auth_mode = _menu_prompt(
-                    inp,
-                    out,
-                    _t(current_lang, "menu_passwd_mode"),
-                    default="shared",
-                ).strip().lower()
-                if auth_mode not in _AUTH_MODES:
-                    raise ProxyServiceError(_t(current_lang, "menu_invalid_auth_mode", mode=auth_mode))
-                if auth_mode == "random":
-                    res = manager.update_credentials(ports=ports, random_per_proxy=True, auth_mode="random")
-                elif auth_mode == "none":
-                    res = manager.update_credentials(ports=ports, auth_mode="none")
-                    _write_line(out, _t(current_lang, "warn_no_auth"))
-                else:
-                    new_user = _menu_prompt_optional(inp, out, _t(current_lang, "menu_new_user"))
-                    raw_pw = _menu_prompt_secret(inp, out, _t(current_lang, "menu_new_pass"), secrets_list)
-                    new_pass = raw_pw if raw_pw else None
-                    res = manager.update_credentials(
-                        username=new_user,
-                        password=new_pass,
-                        ports=ports,
-                        random_per_proxy=False,
-                        auth_mode="shared",
-                    )
-                _write_line(out, _t(current_lang, "menu_creds_done", count=len(res["updated"])))
-            elif choice == "6":
-                raw_ports = _menu_prompt_optional(inp, out, _t(current_lang, "menu_ports_rotate"))
-                ports = _parse_ports_csv(raw_ports) if raw_ports is not None else None
-                res = manager.rotate_proxies(ports=ports)
-                _write_line(out, _t(current_lang, "menu_rotated_done", count=len(res["rotated"])))
-            elif choice == "7":
-                raw_ports = _menu_prompt_optional(inp, out, _t(current_lang, "menu_ports_check"))
-                ports = _parse_ports_csv(raw_ports) if raw_ports is not None else None
-                summary = manager.check_proxies(ports=ports)
-                _write_line(
-                    out,
-                    _t(
-                        current_lang,
-                        "menu_check_done",
-                        passed=summary["passed"],
-                        total=summary["total"],
-                        failed=summary["failed"],
-                    ),
-                )
-            elif choice == "8":
-                raw_ports = _menu_prompt(inp, out, _t(current_lang, "menu_ports_delete"))
-                if raw_ports.lower() == "all":
-                    confirm = _menu_prompt(inp, out, _t(current_lang, "menu_delete_confirm_all"), default="N")
-                    if confirm.lower() not in {"y", "yes"}:
-                        _write_line(out, _t(current_lang, "menu_delete_cancelled"))
-                        continue
-                    ports = None
-                else:
-                    ports = _parse_ports_csv(raw_ports)
-                res = manager.delete_proxies(ports=ports)
-                _write_line(
-                    out,
-                    _t(
-                        current_lang,
-                        "menu_deleted_done",
-                        count=len(res["deleted"]),
-                        remaining=res["remaining"],
-                    ),
-                )
-            elif choice == "9":
                 _write_line(out, _t(current_lang, "menu_ui_bar"))
                 sub = _menu_prompt(inp, out, _t(current_lang, "menu_ui_choice"), default="0")
                 if sub == "1":
@@ -1686,6 +1570,122 @@ def run_interactive_menu(
                         raise ProxyServiceError(_t(current_lang, "menu_ui_pw_mismatch"))
                     manager.set_ui_password(user, password)
                     _write_line(out, _t(current_lang, "menu_ui_pw_done", user=user))
+            elif choice == "4":
+                raw_count = _menu_prompt(inp, out, _t(current_lang, "menu_count"))
+                if not raw_count.isdigit():
+                    raise ProxyServiceError(_t(current_lang, "menu_invalid_count", raw=raw_count))
+                count = int(raw_count)
+                raw_start = _menu_prompt(inp, out, _t(current_lang, "menu_start_port"), default="10000")
+                if not raw_start.isdigit():
+                    raise ProxyServiceError(_t(current_lang, "menu_invalid_port", raw=raw_start))
+                start_port = int(raw_start)
+                protocol = _menu_prompt(inp, out, _t(current_lang, "menu_protocol"), default="http")
+                auth_mode = _menu_prompt(
+                    inp,
+                    out,
+                    _t(current_lang, "menu_auth_mode"),
+                    default="shared",
+                ).strip().lower()
+                if auth_mode not in _AUTH_MODES:
+                    raise ProxyServiceError(_t(current_lang, "menu_invalid_auth_mode", mode=auth_mode))
+                shared_user = None
+                shared_pass = None
+                if auth_mode == "shared":
+                    shared_user = _menu_prompt_optional(inp, out, _t(current_lang, "menu_user_opt"))
+                    raw_pw = _menu_prompt_secret(inp, out, _t(current_lang, "menu_pass_opt"), secrets_list)
+                    shared_pass = raw_pw if raw_pw else None
+                elif auth_mode == "none":
+                    _write_line(out, _t(current_lang, "warn_no_auth"))
+                replace_ans = _menu_prompt(inp, out, _t(current_lang, "menu_replace"), default="N")
+                res = manager.create_proxies(
+                    count=count,
+                    start_port=start_port,
+                    protocol=protocol,
+                    auth_mode=auth_mode,
+                    shared_user=shared_user,
+                    shared_pass=shared_pass,
+                    replace_existing=replace_ans.lower() in {"y", "yes"},
+                )
+                _write_line(
+                    out,
+                    _t(current_lang, "created_proxies", count=len(res["created"]), total=res["total"]),
+                )
+            elif choice == "5":
+                proxies = manager.list_proxies()
+                host = _display_host_from_manager(manager)
+                _write_line(out, _format_proxy_table(proxies, host, lang=current_lang))
+                if proxies:
+                    _write_line(out, _t(current_lang, "menu_export_header"))
+                    out.write(manager.export_proxies(fmt="ip:port:user:pass"))
+                    out.flush()
+                    _write_line(out, _t(current_lang, "menu_export_hint"))
+            elif choice == "6":
+                raw_ports = _menu_prompt_optional(inp, out, _t(current_lang, "menu_ports_passwd"))
+                ports = _parse_ports_csv(raw_ports) if raw_ports is not None else None
+                auth_mode = _menu_prompt(
+                    inp,
+                    out,
+                    _t(current_lang, "menu_passwd_mode"),
+                    default="shared",
+                ).strip().lower()
+                if auth_mode not in _AUTH_MODES:
+                    raise ProxyServiceError(_t(current_lang, "menu_invalid_auth_mode", mode=auth_mode))
+                if auth_mode == "random":
+                    res = manager.update_credentials(ports=ports, random_per_proxy=True, auth_mode="random")
+                elif auth_mode == "none":
+                    res = manager.update_credentials(ports=ports, auth_mode="none")
+                    _write_line(out, _t(current_lang, "warn_no_auth"))
+                else:
+                    new_user = _menu_prompt_optional(inp, out, _t(current_lang, "menu_new_user"))
+                    raw_pw = _menu_prompt_secret(inp, out, _t(current_lang, "menu_new_pass"), secrets_list)
+                    new_pass = raw_pw if raw_pw else None
+                    res = manager.update_credentials(
+                        username=new_user,
+                        password=new_pass,
+                        ports=ports,
+                        random_per_proxy=False,
+                        auth_mode="shared",
+                    )
+                _write_line(out, _t(current_lang, "menu_creds_done", count=len(res["updated"])))
+            elif choice == "7":
+                raw_ports = _menu_prompt_optional(inp, out, _t(current_lang, "menu_ports_rotate"))
+                ports = _parse_ports_csv(raw_ports) if raw_ports is not None else None
+                res = manager.rotate_proxies(ports=ports)
+                _write_line(out, _t(current_lang, "menu_rotated_done", count=len(res["rotated"])))
+            elif choice == "8":
+                raw_ports = _menu_prompt_optional(inp, out, _t(current_lang, "menu_ports_check"))
+                ports = _parse_ports_csv(raw_ports) if raw_ports is not None else None
+                summary = manager.check_proxies(ports=ports)
+                _write_line(
+                    out,
+                    _t(
+                        current_lang,
+                        "menu_check_done",
+                        passed=summary["passed"],
+                        total=summary["total"],
+                        failed=summary["failed"],
+                    ),
+                )
+            elif choice == "9":
+                raw_ports = _menu_prompt(inp, out, _t(current_lang, "menu_ports_delete"))
+                if raw_ports.lower() == "all":
+                    confirm = _menu_prompt(inp, out, _t(current_lang, "menu_delete_confirm_all"), default="N")
+                    if confirm.lower() not in {"y", "yes"}:
+                        _write_line(out, _t(current_lang, "menu_delete_cancelled"))
+                        continue
+                    ports = None
+                else:
+                    ports = _parse_ports_csv(raw_ports)
+                res = manager.delete_proxies(ports=ports)
+                _write_line(
+                    out,
+                    _t(
+                        current_lang,
+                        "menu_deleted_done",
+                        count=len(res["deleted"]),
+                        remaining=res["remaining"],
+                    ),
+                )
             elif choice == "10":
                 url = _menu_prompt_optional(inp, out, _t(current_lang, "menu_update_url"))
                 pin = _menu_prompt_optional(inp, out, _t(current_lang, "menu_update_pin"))

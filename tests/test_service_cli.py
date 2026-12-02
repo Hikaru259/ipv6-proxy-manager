@@ -912,12 +912,16 @@ class TestCliSubcommandsAndMenu(unittest.TestCase):
         )
         self.mgr.create_proxies(count=2, start_port=10000, shared_user="menuuser", shared_pass="MenuPass123")
 
-        stdin = io.StringIO("1\n4\n0\n")
+        stdin = io.StringIO("1\n5\n0\n")
         stdout = io.StringIO()
         stderr = io.StringIO()
         rc = main([], manager=self.mgr, stdin=stdin, stdout=stdout, stderr=stderr)
         self.assertEqual(rc, 0, stderr.getvalue())
         output = stdout.getvalue()
+        self.assertIn(" 3. Quản lý Web UI (dùng giao diện web để tạo & quản lý Proxy dễ dàng)", output)
+        self.assertIn(" 4. Tạo hàng loạt IPv6 Proxy", output)
+        self.assertIn(" 5. Xem & Xuất danh sách Proxy", output)
+        self.assertIn(" 9. Xóa Proxy", output)
         self.assertIn("11. Gỡ cài đặt hoàn toàn", output)
         self.assertIn("=== ipv6proxy Status ===", output)
         self.assertIn("198.51.100.90:10000:menuuser:MenuPass123", output)
@@ -978,6 +982,7 @@ class TestCliSubcommandsAndMenu(unittest.TestCase):
         menu_out = stdout.getvalue()
         self.assertIn("12. Chuyển ngôn ngữ -> English (EN)", menu_out)
         self.assertIn("Language switched to English (EN).", menu_out)
+        self.assertIn(" 3. Manage Web UI (use web interface to create & manage proxies easily)", menu_out)
         self.assertIn("11. Uninstall Completely", menu_out)
         self.assertIn("12. Switch language -> Tiếng Việt (VI)", menu_out)
         self.assertIn("Đã chuyển ngôn ngữ sang Tiếng Việt (VI).", menu_out)
@@ -1164,7 +1169,7 @@ class TestCliSubcommandsAndMenu(unittest.TestCase):
         )
 
         # First: mismatched confirmation password -> rejected cleanly without enabling UI
-        stdin_bad = io.StringIO("9\n1\n\n8443\nadmin\nStrongUiPass123\nWrongConfirm123\n0\n")
+        stdin_bad = io.StringIO("3\n1\n\n8443\nadmin\nStrongUiPass123\nWrongConfirm123\n0\n")
         out_bad, err_bad = io.StringIO(), io.StringIO()
         rc_bad = main(["menu", "--lang", "en"], manager=self.mgr, stdin=stdin_bad, stdout=out_bad, stderr=err_bad)
         self.assertEqual(rc_bad, 0)
@@ -1174,11 +1179,12 @@ class TestCliSubcommandsAndMenu(unittest.TestCase):
 
         # Second: matching confirmation password, accept default bind/port/user/TLS
         self.runner.commands.clear()
-        stdin_ok = io.StringIO("9\n1\n\n\n\nStrongUiPass123\nStrongUiPass123\n\n0\n")
+        stdin_ok = io.StringIO("3\n1\n\n\n\nStrongUiPass123\nStrongUiPass123\n\n0\n")
         out_ok, err_ok = io.StringIO(), io.StringIO()
         rc_ok = main(["menu", "--lang", "en"], manager=self.mgr, stdin=stdin_ok, stdout=out_ok, stderr=err_ok)
         self.assertEqual(rc_ok, 0, err_ok.getvalue())
         out_text = out_ok.getvalue()
+        self.assertIn("1. Enable Web UI", out_text)
         self.assertIn("VPS IPv4 (198.51.100.42) or 0.0.0.0", out_text)
         self.assertIn("Web UI bind address (Enter = default) [198.51.100.42]:", out_text)
         self.assertIn("Web UI enabled at https://198.51.100.42:8443 (account: admin).", out_text)
@@ -1198,7 +1204,7 @@ class TestCliSubcommandsAndMenu(unittest.TestCase):
         # Also verify explicit non-wildcard bind_ipv4 takes precedence over public_ipv4
         cfg.bind_ipv4 = "10.0.0.15"
         self.store.save_config(cfg)
-        stdin_bind = io.StringIO("9\n1\n\n9443\nops\nAnotherStrongPass1\nAnotherStrongPass1\nn\n0\n")
+        stdin_bind = io.StringIO("3\n1\n\n9443\nops\nAnotherStrongPass1\nAnotherStrongPass1\nn\n0\n")
         out_bind, err_bind = io.StringIO(), io.StringIO()
         rc_bind = main(["menu", "--lang", "en"], manager=self.mgr, stdin=stdin_bind, stdout=out_bind, stderr=err_bind)
         self.assertEqual(rc_bind, 0, err_bind.getvalue())
@@ -1224,7 +1230,7 @@ class TestCliSubcommandsAndMenu(unittest.TestCase):
         )
 
         # Mismatch rejects without rotating password
-        stdin_bad = io.StringIO("9\n3\nadmin\nRotatedPass123\nMismatchPass123\n0\n")
+        stdin_bad = io.StringIO("3\n3\nadmin\nRotatedPass123\nMismatchPass123\n0\n")
         out_bad, err_bad = io.StringIO(), io.StringIO()
         rc_bad = main(["menu", "--lang", "en"], manager=self.mgr, stdin=stdin_bad, stdout=out_bad, stderr=err_bad)
         self.assertEqual(rc_bad, 0)
@@ -1233,7 +1239,7 @@ class TestCliSubcommandsAndMenu(unittest.TestCase):
         self.assertFalse(self.ui_auth.verify_credentials("admin", "RotatedPass123"))
 
         # Matching confirmation updates password
-        stdin_ok = io.StringIO("9\n3\nadmin\nRotatedPass123\nRotatedPass123\n0\n")
+        stdin_ok = io.StringIO("3\n3\nadmin\nRotatedPass123\nRotatedPass123\n0\n")
         out_ok, err_ok = io.StringIO(), io.StringIO()
         rc_ok = main(["menu", "--lang", "en"], manager=self.mgr, stdin=stdin_ok, stdout=out_ok, stderr=err_ok)
         self.assertEqual(rc_ok, 0, err_ok.getvalue())

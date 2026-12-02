@@ -1159,11 +1159,11 @@
         <button id="exportTxtBtn" class="btn" type="button" data-i18n="exportTxtBtn" data-i18n-title="exportTxtTitle" title="Tải xuống file .txt định dạng IPv4:PORT:USER:PASS">Xuất .txt</button>
         <div class="copy-combo">
           <select id="copyFormatSelect" class="select compact-select" data-i18n-title="copyFmtTitle" data-i18n-aria-label="copyFmtTitle" aria-label="Chọn định dạng Copy" title="Chọn định dạng Copy">
-            <option value="ipv6" selected data-i18n="copyFmtIpv6">IPv6</option>
+            <option value="ip:port:user:pass" selected data-i18n="copyFmtIpv4Auth">IPv4:PORT:AUTH</option>
+            <option value="ipv6" data-i18n="copyFmtIpv6">IPv6</option>
             <option value="ipv6:port:user:pass" data-i18n="copyFmtIpv6Auth">[IPv6]:PORT:AUTH</option>
-            <option value="ip:port:user:pass" data-i18n="copyFmtIpv4Auth">IPv4:PORT:AUTH</option>
           </select>
-          <button id="copyAllBtn" class="btn btn-sm" type="button" data-i18n="copyAllBtn">Copy All IPv6</button>
+          <button id="copyAllBtn" class="btn btn-sm" type="button" data-i18n="copyAllBtn">Copy tất cả</button>
         </div>
         <span class="toolbar-divider" aria-hidden="true"></span>
         <button id="deleteSelectedBtn" class="btn btn-danger" type="button" data-i18n="deleteAll">Xóa tất cả</button>
@@ -1385,7 +1385,7 @@
             <code id="cliMenuCmdText">sudo ipv6proxy</code>
             <button id="copyCliMenuCmdBtn" class="btn btn-sm" type="button" data-i18n="copyCmdBtn">Copy lệnh</button>
           </div>
-          <p class="guide-steps-note" data-i18n="forgotMethod2Steps">Sau đó chọn mục 9 (Quản lý Web UI) -&gt; chọn 3 (Đổi mật khẩu Web UI) -&gt; nhập tên đăng nhập và mật khẩu mới.</p>
+          <p class="guide-steps-note" data-i18n="forgotMethod2Steps">Sau đó chọn mục 3 (Quản lý Web UI) -&gt; chọn 3 (Đổi mật khẩu Web UI) -&gt; nhập tên đăng nhập và mật khẩu mới.</p>
         </div>
       </div>
 
@@ -1504,7 +1504,7 @@
       copyFmtIpv6: "IPv6",
       copyFmtIpv6Auth: "[IPv6]:PORT:AUTH",
       copyFmtIpv4Auth: "IPv4:PORT:AUTH",
-      copyAllBtn: "Copy All IPv6",
+      copyAllBtn: "Copy tất cả",
       deleteAll: "Xóa tất cả",
       deleteSelected: "Xóa ({count})",
       deleting: "Đang xóa...",
@@ -1628,7 +1628,7 @@
       forgotMethod1Desc: "Khi vẫn đăng nhập được SSH vào VPS, chạy trực tiếp câu lệnh sau rồi nhập mật khẩu mới (>= 10 ký tự):",
       forgotMethod2Title: "Cách 2 — Mở bảng menu lệnh tương tác qua SSH",
       forgotMethod2Desc: "Bật bảng menu quản lý của ipv6proxy bằng câu lệnh:",
-      forgotMethod2Steps: "Sau đó chọn mục 9 (Quản lý Web UI) -> chọn 3 (Đổi mật khẩu Web UI) -> nhập tên đăng nhập và mật khẩu mới.",
+      forgotMethod2Steps: "Sau đó chọn mục 3 (Quản lý Web UI) -> chọn 3 (Đổi mật khẩu Web UI) -> nhập tên đăng nhập và mật khẩu mới.",
       forgotTip: "Mẹo: Nếu vẫn nhớ mật khẩu hiện tại, hãy đăng nhập và bấm nút 'Đổi mật khẩu Web' ở góc trên bên phải Dashboard để đổi trực tiếp trên trình duyệt.",
       copyCmdBtn: "Copy lệnh",
       toastCopiedCmd: "Đã copy lệnh SSH",
@@ -1706,7 +1706,7 @@
       copyFmtIpv6: "IPv6",
       copyFmtIpv6Auth: "[IPv6]:PORT:AUTH",
       copyFmtIpv4Auth: "IPv4:PORT:AUTH",
-      copyAllBtn: "Copy All IPv6",
+      copyAllBtn: "Copy All",
       deleteAll: "Delete All",
       deleteSelected: "Delete ({count})",
       deleting: "Deleting...",
@@ -1830,7 +1830,7 @@
       forgotMethod1Desc: "While you still have SSH access to the VPS, run this command and enter a new password (>= 10 chars):",
       forgotMethod2Title: "Method 2 — Open the interactive command menu via SSH",
       forgotMethod2Desc: "Open the interactive ipv6proxy command menu with:",
-      forgotMethod2Steps: "Then select 9 (Manage Web UI) -> select 3 (Change Web UI Password) -> enter username and new password.",
+      forgotMethod2Steps: "Then select 3 (Manage Web UI) -> select 3 (Change Web UI Password) -> enter username and new password.",
       forgotTip: "Tip: If you still remember your current password, log in and click 'Web Password' at the top-right of the Dashboard to change it in the browser.",
       copyCmdBtn: "Copy command",
       toastCopiedCmd: "Copied SSH command",
@@ -2879,7 +2879,7 @@
   }
 
   async function copyAllProxies() {
-    const fmt = el("copyFormatSelect").value || "ipv6";
+    const fmt = (el("copyFormatSelect") && el("copyFormatSelect").value) || "ip:port:user:pass";
     const proto = el("protocolFilter").value;
     const searchQuery = el("searchInput").value.trim();
     const statusVal = el("statusFilter").value;
