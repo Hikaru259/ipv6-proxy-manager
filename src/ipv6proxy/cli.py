@@ -6,6 +6,7 @@ import argparse
 from collections.abc import Sequence
 import contextlib
 import getpass
+import ipaddress
 import json
 import os
 from pathlib import Path
@@ -112,12 +113,15 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "menu_lang_switched": "Đã chuyển ngôn ngữ sang Tiếng Việt (VI).",
         "menu_invalid_choice": "Lựa chọn không hợp lệ: {choice!r}",
         "menu_subnet": "Subnet CIDR (Enter = tự động)",
-        "menu_gateway": "Gateway IPv6 (Enter = tự động)",
+        "menu_gateway": "Gateway IPv6 (vd: 2604:6280:105:6c::1, Enter = tự động)",
         "menu_iface": "Network interface (Enter = tự động)",
         "menu_mode": "Routing mode [local-route-ndppd/local-route/interface-addr] (Enter = mặc định)",
         "menu_pub_v4": "Public IPv4 (Enter = tự động)",
         "menu_bind_v4": "Bind IPv4 (Enter = tự động)",
-        "menu_prim_v6": "Primary IPv6 (Enter = tự động)",
+        "menu_prim_v6": "IPv6 chính (vd: 2604:6280:105:6c:218::1, Enter = tự động)",
+        "menu_netmask": "Netmask / Prefix IPv6 (vd: 80 hoặc 64, Enter = tự động)",
+        "menu_net_advanced": "Cấu hình nâng cao (Card mạng / Routing mode / IPv4)? [y/N]",
+        "menu_subnet_computed": "-> Tự động tính Subnet CIDR: {subnet}",
         "menu_net_saved": "Đã lưu cấu hình mạng: {iface} | {subnet} | mode={mode}",
         "menu_count": "Số lượng proxy",
         "menu_invalid_count": "Số lượng không hợp lệ: {raw!r}",
@@ -244,12 +248,15 @@ _MESSAGES: dict[str, dict[str, str]] = {
         "menu_lang_switched": "Language switched to English (EN).",
         "menu_invalid_choice": "Invalid choice: {choice!r}",
         "menu_subnet": "Subnet CIDR (Enter = auto)",
-        "menu_gateway": "Gateway IPv6 (Enter = auto)",
+        "menu_gateway": "IPv6 Gateway (e.g. 2604:6280:105:6c::1, Enter = auto)",
         "menu_iface": "Network interface (Enter = auto)",
         "menu_mode": "Routing mode [local-route-ndppd/local-route/interface-addr] (Enter = default)",
         "menu_pub_v4": "Public IPv4 (Enter = auto)",
         "menu_bind_v4": "Bind IPv4 (Enter = auto)",
-        "menu_prim_v6": "Primary IPv6 (Enter = auto)",
+        "menu_prim_v6": "Primary IPv6 (e.g. 2604:6280:105:6c:218::1, Enter = auto)",
+        "menu_netmask": "IPv6 Netmask / Prefix (e.g. 80 or 64, Enter = auto)",
+        "menu_net_advanced": "Advanced options (Interface / Routing mode / IPv4)? [y/N]",
+        "menu_subnet_computed": "-> Computed Subnet CIDR: {subnet}",
         "menu_net_saved": "Saved network config: {iface} | {subnet} | mode={mode}",
         "menu_count": "Number of proxies",
         "menu_invalid_count": "Invalid proxy count: {raw!r}",
@@ -355,6 +362,65 @@ def _redact_secrets(text: str, secrets_list: Sequence[str]) -> str:
     for secret in unique:
         redacted = redacted.replace(secret, "***")
     return redacted
+
+
+def _resolve_ipv6_and_subnet(
+    primary_ipv6: str | None,
+    netmask: str | None,
+    subnet_cidr: str | None,
+) -> tuple[str | None, str | None]:
+    """Resolve primary IPv6 and subnet CIDR from primary IPv6, netmask/prefix, and explicit subnet."""
+    raw_primary = primary_ipv6.strip() if primary_ipv6 is not None else ""
+    clean_primary_in = raw_primary or None
+
+    raw_netmask = netmask.strip() if netmask is not None else ""
+    clean_netmask_in = raw_netmask or None
+
+    raw_subnet = subnet_cidr.strip() if subnet_cidr is not None else ""
+    clean_subnet_in = raw_subnet or None
+
+    prefix: int | None = None
+    if clean_netmask_in is not None:
+        stripped = clean_netmask_in[1:] if clean_netmask_in.startswith("/") else clean_netmask_in
+        if not stripped or not stripped.isascii() or not stripped.isdigit():
+            raise ProxyServiceError(
+                f"Invalid IPv6 netmask {netmask!r}: expected an integer prefix length 1..126"
+            )
+        prefix = int(stripped)
+        if not (1 <= prefix <= 126):
+            raise ProxyServiceError(
+                f"Invalid IPv6 netmask {netmask!r}: prefix length must be between 1 and 126"
+            )
+
+    clean_primary: str | None = None
+    derived_subnet: str | None = None
+
+    if clean_primary_in is not None:
+        if "/" in clean_primary_in:
+            try:
+                iface = ipaddress.IPv6Interface(clean_primary_in)
+            except ValueError as exc:
+                raise ProxyServiceError(f"Invalid primary IPv6 {primary_ipv6!r}: {exc}") from exc
+            derived_subnet = str(iface.network)
+            clean_primary = str(iface.ip) if iface.ip != iface.network.network_address else None
+        else:
+            try:
+                addr = ipaddress.IPv6Address(clean_primary_in)
+            except ValueError as exc:
+                raise ProxyServiceError(f"Invalid primary IPv6 {primary_ipv6!r}: {exc}") from exc
+            clean_primary = str(addr)
+            if prefix is not None:
+                derived_subnet = str(ipaddress.IPv6Interface(f"{clean_primary}/{prefix}").network)
+
+    if clean_subnet_in is not None:
+        if "/" not in clean_subnet_in and prefix is not None:
+            final_subnet: str | None = f"{clean_subnet_in}/{prefix}"
+        else:
+            final_subnet = clean_subnet_in
+    else:
+        final_subnet = derived_subnet
+
+    return (clean_primary, final_subnet)
 
 
 def _parse_ports_csv(raw: str) -> list[int]:
@@ -464,6 +530,12 @@ def build_parser(lang: str | None = None) -> argparse.ArgumentParser:
     p_net_setup.add_argument("--public-ipv4", dest="public_ipv4", default=None, help="Public IPv4 shown in exports.")
     p_net_setup.add_argument("--bind-ipv4", dest="bind_ipv4", default=None, help="Local IPv4 bind address for 3proxy.")
     p_net_setup.add_argument("--primary-ipv6", dest="primary_ipv6", default=None, help="Primary host IPv6 to protect.")
+    p_net_setup.add_argument(
+        "--netmask",
+        dest="netmask",
+        default=None,
+        help="IPv6 netmask/prefix length (e.g. 80 or /80), combined with --primary-ipv6 to compute subnet CIDR.",
+    )
     p_net_setup.add_argument("--auto", action="store_true", help="Auto-detect missing network settings and probe public IPv4.")
     p_net_setup.add_argument("--json", action="store_true", help="Output JSON.")
 
@@ -861,14 +933,19 @@ def _handle_status(args: argparse.Namespace, manager: ProxyManager, stdout: Text
 
 
 def _handle_net_setup(args: argparse.Namespace, manager: ProxyManager, stdout: TextIO, *, lang: str) -> int:
+    primary_ipv6, subnet_cidr = _resolve_ipv6_and_subnet(
+        args.primary_ipv6,
+        args.netmask,
+        args.subnet_cidr,
+    )
     cfg = manager.setup_network(
-        subnet_cidr=args.subnet_cidr,
+        subnet_cidr=subnet_cidr,
         gateway_ipv6=args.gateway_ipv6,
         interface=args.interface,
         routing_mode=args.routing_mode,
         public_ipv4=args.public_ipv4,
         bind_ipv4=args.bind_ipv4,
-        primary_ipv6=args.primary_ipv6,
+        primary_ipv6=primary_ipv6,
         enable_ipv6_flag=True,
         probe_public_ipv4=bool(args.auto),
     )
@@ -1343,13 +1420,28 @@ def run_interactive_menu(
                 status = manager.get_status()
                 _write_line(out, _format_status(status, lang=current_lang))
             elif choice == "2":
-                subnet = _menu_prompt_optional(inp, out, _t(current_lang, "menu_subnet"))
+                raw_primary = _menu_prompt_optional(inp, out, _t(current_lang, "menu_prim_v6"))
+                raw_netmask: str | None = None
+                if raw_primary is not None and "/" not in raw_primary:
+                    raw_netmask = _menu_prompt_optional(inp, out, _t(current_lang, "menu_netmask"))
                 gateway = _menu_prompt_optional(inp, out, _t(current_lang, "menu_gateway"))
-                iface = _menu_prompt_optional(inp, out, _t(current_lang, "menu_iface"))
-                mode = _menu_prompt_optional(inp, out, _t(current_lang, "menu_mode"))
-                pub_v4 = _menu_prompt_optional(inp, out, _t(current_lang, "menu_pub_v4"))
-                bind_v4 = _menu_prompt_optional(inp, out, _t(current_lang, "menu_bind_v4"))
-                prim_v6 = _menu_prompt_optional(inp, out, _t(current_lang, "menu_prim_v6"))
+                adv = _menu_prompt(inp, out, _t(current_lang, "menu_net_advanced"), default="N")
+                prim_v6, computed_subnet = _resolve_ipv6_and_subnet(raw_primary, raw_netmask, None)
+                adv_subnet: str | None = None
+                iface: str | None = None
+                mode: str | None = None
+                pub_v4: str | None = None
+                bind_v4: str | None = None
+                if adv.strip().lower() in {"y", "yes"}:
+                    if computed_subnet is None:
+                        adv_subnet = _menu_prompt_optional(inp, out, _t(current_lang, "menu_subnet"))
+                    iface = _menu_prompt_optional(inp, out, _t(current_lang, "menu_iface"))
+                    mode = _menu_prompt_optional(inp, out, _t(current_lang, "menu_mode"))
+                    pub_v4 = _menu_prompt_optional(inp, out, _t(current_lang, "menu_pub_v4"))
+                    bind_v4 = _menu_prompt_optional(inp, out, _t(current_lang, "menu_bind_v4"))
+                prim_v6, subnet = _resolve_ipv6_and_subnet(raw_primary, raw_netmask, adv_subnet)
+                if subnet is not None and adv_subnet is None:
+                    _write_line(out, _t(current_lang, "menu_subnet_computed", subnet=subnet))
                 cfg = manager.setup_network(
                     subnet_cidr=subnet,
                     gateway_ipv6=gateway,

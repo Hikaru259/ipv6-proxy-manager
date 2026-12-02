@@ -18,7 +18,7 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 from ipv6proxy import NDPPD_CFG, THREEPROXY_CFG
-from ipv6proxy.cli import build_parser, main
+from ipv6proxy.cli import _resolve_ipv6_and_subnet, build_parser, main
 from ipv6proxy.engine_3proxy import ProxyApplyError
 from ipv6proxy.firewall import TAG_PROXY_PORT, TAG_SSH_GUARD, TAG_UI_PORT
 from ipv6proxy.models import CheckResult
@@ -1068,6 +1068,86 @@ class TestCliSubcommandsAndMenu(unittest.TestCase):
         self.assertEqual(len(updated), 1)
         self.assertEqual(updated[0]["username"], "")
         self.assertEqual(updated[0]["password"], "")
+
+    def test_resolve_ipv6_and_subnet_helper(self) -> None:
+        self.assertEqual(_resolve_ipv6_and_subnet("  ", "", None), (None, None))
+        self.assertEqual(
+            _resolve_ipv6_and_subnet("2604:6280:105:6c:218::1", "80", None),
+            ("2604:6280:105:6c:218::1", "2604:6280:105:6c:218::/80"),
+        )
+        self.assertEqual(
+            _resolve_ipv6_and_subnet("2604:6280:105:6c:218::1", "/80", None),
+            ("2604:6280:105:6c:218::1", "2604:6280:105:6c:218::/80"),
+        )
+        self.assertEqual(
+            _resolve_ipv6_and_subnet("2604:6280:105:6c:218::1/80", None, None),
+            ("2604:6280:105:6c:218::1", "2604:6280:105:6c:218::/80"),
+        )
+        self.assertEqual(
+            _resolve_ipv6_and_subnet("2604:6280:105:6c:218::/80", None, None),
+            (None, "2604:6280:105:6c:218::/80"),
+        )
+        self.assertEqual(
+            _resolve_ipv6_and_subnet("2604:6280:105:6c:218::1", "80", "2604:6280:105:6c:218::/64"),
+            ("2604:6280:105:6c:218::1", "2604:6280:105:6c:218::/64"),
+        )
+        self.assertEqual(
+            _resolve_ipv6_and_subnet(None, "80", "2604:6280:105:6c:218::"),
+            (None, "2604:6280:105:6c:218::/80"),
+        )
+        for bad_mask in ("0", "127", "128", "abc", "/"):
+            with self.assertRaises(ProxyServiceError):
+                _resolve_ipv6_and_subnet("2604:6280:105:6c:218::1", bad_mask, None)
+
+    def test_net_setup_with_primary_ipv6_and_netmask(self) -> None:
+        out, err = io.StringIO(), io.StringIO()
+        rc = main(
+            [
+                "net-setup",
+                "--primary-ipv6",
+                "2604:6280:105:6c:218::1",
+                "--netmask",
+                "80",
+                "--gateway",
+                "2604:6280:105:6c::1",
+                "--json",
+            ],
+            manager=self.mgr,
+            stdout=out,
+            stderr=err,
+        )
+        self.assertEqual(rc, 0, err.getvalue())
+        cfg = json.loads(out.getvalue())
+        self.assertEqual(cfg["subnet_cidr"], "2604:6280:105:6c:218::/80")
+        self.assertEqual(cfg["primary_ipv6"], "2604:6280:105:6c:218::1")
+        self.assertEqual(cfg["gateway_ipv6"], "2604:6280:105:6c::1")
+
+    def test_interactive_menu_net_setup_three_fields_and_cidr_shortcut(self) -> None:
+        # Flow 1: enter primary IPv6, netmask 80, gateway, N for advanced
+        stdin = io.StringIO("2\n2604:6280:105:6c:218::1\n80\n2604:6280:105:6c::1\nN\n0\n")
+        stdout, stderr = io.StringIO(), io.StringIO()
+        rc = main(["menu", "--lang", "en"], manager=self.mgr, stdin=stdin, stdout=stdout, stderr=stderr)
+        self.assertEqual(rc, 0, stderr.getvalue())
+        out_text = stdout.getvalue()
+        self.assertIn("IPv6 Netmask / Prefix", out_text)
+        self.assertIn("Computed Subnet CIDR: 2604:6280:105:6c:218::/80", out_text)
+        cfg = self.store.load_config()
+        self.assertEqual(cfg.subnet_cidr, "2604:6280:105:6c:218::/80")
+        self.assertEqual(cfg.primary_ipv6, "2604:6280:105:6c:218::1")
+        self.assertEqual(cfg.gateway_ipv6, "2604:6280:105:6c::1")
+
+        # Flow 2: enter primary IPv6 with /80 CIDR directly -> skips netmask prompt
+        stdin = io.StringIO("2\n2604:6280:105:6c:218::1/80\n2604:6280:105:6c::1\nN\n0\n")
+        stdout, stderr = io.StringIO(), io.StringIO()
+        rc = main(["menu", "--lang", "en"], manager=self.mgr, stdin=stdin, stdout=stdout, stderr=stderr)
+        self.assertEqual(rc, 0, stderr.getvalue())
+        out_text = stdout.getvalue()
+        self.assertNotIn("IPv6 Netmask / Prefix", out_text)
+        self.assertIn("Computed Subnet CIDR: 2604:6280:105:6c:218::/80", out_text)
+        cfg = self.store.load_config()
+        self.assertEqual(cfg.subnet_cidr, "2604:6280:105:6c:218::/80")
+        self.assertEqual(cfg.primary_ipv6, "2604:6280:105:6c:218::1")
+        self.assertEqual(cfg.gateway_ipv6, "2604:6280:105:6c::1")
 
 
 if __name__ == "__main__":
